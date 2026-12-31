@@ -236,6 +236,20 @@ test('an untitled note left empty goes away, and nothing else does', async ({ ap
   expect(server.clone().git('ls-files', 'notes').trim().split('\n').filter(path => path.endsWith('.md"') || path.endsWith('.md'))).toEqual(['notes/Fontes.md'])
 })
 
+test('a sync asked for during a rename is not lost', async ({ app, server }) => {
+  await openNote(app, 'Fontes')
+  // A slow device: the new name takes a while to be saved.
+  await app.evaluate(() => {
+    const rename = window.brain.rename
+    window.brain.rename = async (from, to) => { await new Promise(done => setTimeout(done, 700)); return rename(from, to) }
+  })
+  const title = app.getByRole('textbox', { name: 'Title' })
+  await title.fill('Fonts')
+  await title.press('Enter')
+  await sync(app)
+  expect(existsSync(join(server.clone().cwd, 'notes/Fonts.md'))).toBe(true)
+})
+
 test('creating a note with a taken name opens the existing one', async ({ app }) => {
   await app.keyboard.press('Control+n')
   await expect(app.getByRole('textbox', { name: 'Title' })).toHaveValue('Untitled')

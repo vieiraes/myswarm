@@ -56,6 +56,8 @@ export function App({ help }: { help?: string }) {
   const pending = useRef(new Map<string, string>())
   const timer = useRef(0)
   const creating = useRef(false)
+  const syncing = useRef(false)
+  const asked = useRef(false)
   const [created, setCreated] = useState(0)
   const picker = useRef<HTMLInputElement>(null)
 
@@ -127,17 +129,28 @@ export function App({ help }: { help?: string }) {
   }
 
   async function sync(how: 'pull' | 'sync' = 'sync') {
-    if (busy) return
+    if (busy) {
+      // A click during a rename must not be lost: it runs as soon as the app is free.
+      if (how === 'sync' && !syncing.current) asked.current = true
+      return
+    }
     // Locked before the first wait, so nothing is typed over a version about to change.
     setBusy(true)
+    syncing.current = true
     setStatus('Syncing…')
     await attempt(async () => {
       finished(await window.brain[how]())
       await reload()
       setRevision(revision => revision + 1)
     })
+    syncing.current = false
     setBusy(false)
   }
+  useEffect(() => {
+    if (busy || !asked.current) return
+    asked.current = false
+    if (url) sync()
+  }, [busy, url])
 
   /** Puts a note in the memory, or takes it out. True once GitHub confirmed. */
   async function connect(path: string, how: 'remember' | 'forget') {
