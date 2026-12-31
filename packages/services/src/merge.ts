@@ -18,7 +18,7 @@ export function conflictPath(path: string, taken: (path: string) => boolean, now
   const time = two(now.getHours()) + two(now.getMinutes()) + two(now.getSeconds())
   const [, name, extension] = /^(.*?)(\.[^./]*)?$/s.exec(path)!
   for (let i = 1; ; i++) {
-    const copy = `${name} (conflito ${day} ${time}${i > 1 ? ` ${i}` : ''})${extension ?? ''}`
+    const copy = `${name} (conflict ${day} ${time}${i > 1 ? ` ${i}` : ''})${extension ?? ''}`
     if (!taken(copy)) return copy
   }
 }

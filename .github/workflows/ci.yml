@@ -26,10 +26,10 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - run: npm ci
-      - run: npm run sync -w @shared-mind/mobile
+      - run: npm run sync -w @myswarm/mobile
       - run: ./gradlew assembleDebug
         working-directory: apps/mobile/android
       - uses: actions/upload-artifact@v4
         with:
-          name: shared-mind-apk
+          name: myswarm-apk
           path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk

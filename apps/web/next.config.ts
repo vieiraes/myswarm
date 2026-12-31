@@ -3,7 +3,7 @@ import type { NextConfig } from 'next'
 const webview = '../../packages/services/src/webview'
 const shims = `${webview}/node-shims.ts`
 // The screen tests use a git server on this machine.
-const local = process.env.SHARED_MIND_E2E ? ' http://127.0.0.1:*' : ''
+const local = process.env.MYSWARM_E2E ? ' http://127.0.0.1:*' : ''
 // React needs eval in development only.
 const dev = process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''
 

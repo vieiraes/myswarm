@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { titleOf } from '@shared-mind/utils'
+import { titleOf } from '@myswarm/utils'
 
 const images: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }
 
@@ -25,11 +25,11 @@ export function Attachment({ path, description, onOpen }: { path: string; descri
     <div className="attachment">
       {url && type && <img src={url} alt={titleOf(path)} />}
       <p>
-        {description && <button className="primary" onClick={() => onOpen(description)}>Ler em Markdown</button>}
-        {window.brain.share && <button className="button" onClick={() => window.brain.share!(path).catch(error => alert(`Não foi possível compartilhar: ${error.message}`))}>Compartilhar original</button>}
-        {url && !window.brain.share && <a className="button" href={url} download={path.slice(path.lastIndexOf('/') + 1)}>Baixar original</a>}
+        {description && <button className="primary" onClick={() => onOpen(description)}>Read as Markdown</button>}
+        {window.brain.share && <button className="button" onClick={() => window.brain.share!(path).catch(error => alert(`Could not share: ${error.message}`))}>Share original</button>}
+        {url && !window.brain.share && <a className="button" href={url} download={path.slice(path.lastIndexOf('/') + 1)}>Download original</a>}
       </p>
-      {!description && <p className="hint">Sem descrição ainda. Sua IA pode criar o arquivo .desc.md ao lado deste.</p>}
+      {!description && <p className="hint">No description yet. Your AI can create the .desc.md file next to this one.</p>}
     </div>
   )
 }

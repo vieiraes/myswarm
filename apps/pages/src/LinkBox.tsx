@@ -6,12 +6,12 @@ export function LinkBox({ url, onClose }: { url: string; onClose(): void }) {
   const [copied, setCopied] = useState(false)
   const text = promptFor(url)
   return (
-    <section className="box linking" aria-label="Ligar uma IA">
-      <header><strong>Ligue as suas IAs a estas notas</strong><button className="icon" aria-label="Fechar" onClick={onClose}><X /></button></header>
+    <section className="box linking" aria-label="Connect an AI">
+      <header><strong>Connect your AIs to these notes</strong><button className="icon" aria-label="Close" onClick={onClose}><X /></button></header>
       <div>
-        <p>Mande esta mensagem para cada IA que você usa, como Claude Code, Antigravity CLI (Gemini) ou Copilot. Ela precisa conseguir usar o Git e ter acesso a este repositório.</p>
+        <p>Send this message to each AI you use, such as Claude Code, Copilot, Antigravity CLI (Gemini), or an agent tool running DeepSeek or Grok. It must be able to use Git and have access to this repository.</p>
         <pre>{text}</pre>
-        <button className="button" onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true), () => {})}>{copied ? <Check /> : <Copy />} {copied ? 'Copiado' : 'Copiar mensagem'}</button>
+        <button className="button" onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true), () => {})}>{copied ? <Check /> : <Copy />} {copied ? 'Copied' : 'Copy message'}</button>
       </div>
     </section>
   )

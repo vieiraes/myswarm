@@ -67,8 +67,8 @@ export function Editor(props: Props) {
           EditorView.lineWrapping,
           // Files belong to the app, which attaches them. The editor would paste their text.
           EditorView.domEventHandlers({ drop: event => !!event.dataTransfer?.files.length }),
-          EditorView.contentAttributes.of({ 'aria-label': 'Texto do lembrete', spellcheck: 'true' }),
-          placeholder('Comece a escrever…'),
+          EditorView.contentAttributes.of({ 'aria-label': 'Reminder text', spellcheck: 'true' }),
+          placeholder('Start writing…'),
           livePreview(target => latest.current.exists(target), target => latest.current.onOpen(target)),
           lock.current.of(EditorState.readOnly.of(latest.current.readOnly)),
           EditorView.updateListener.of(update => {

@@ -1,6 +1,6 @@
 import git, { type HttpClient, type PromiseFsClient } from 'isomorphic-git'
-import type { BrainApi, Change, Note, SyncError, SyncResult } from '@shared-mind/model'
-import { buildMap, byText, descriptionOf, isAttachment, isConvertible, isNote, isSafePath, isValidName, linkResolver, mapFiles, renameLinks, titleOf } from '@shared-mind/utils'
+import type { BrainApi, Change, Note, SyncError, SyncResult } from '@myswarm/model'
+import { buildMap, byText, descriptionOf, isAttachment, isConvertible, isNote, isSafePath, isValidName, linkResolver, mapFiles, renameLinks, titleOf } from '@myswarm/utils'
 import { defaultFiles } from './defaults.ts'
 import { conflictPath, mergeText } from './merge.ts'
 
@@ -47,7 +47,7 @@ class BrainError extends Error {
  * shortcut: loose objects are never packed, add a re-clone if a brain gets slow after years of edits.
  */
 /** Git keeps the date of a commit in whole seconds. The exact time goes in the last line of the message. */
-const exact = /\n+Hora-Exata: (\S+)\s*$/
+const exact = /\n+(?:Exact-Time|Hora-Exata): (\S+)\s*$/
 
 export function createBrain({ fs, http, dir, author, token, convert }: Platform): BrainApi {
   const io = fs.promises as typeof fs.promises & { rename(from: string, to: string): Promise<void>; rm(path: string, options: { recursive: true; force: true }): Promise<void> }
@@ -134,9 +134,9 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
     if (parent.length === 1 && (await git.readCommit({ ...repo, oid: parent[0] })).commit.tree === tree) return
     const now = new Date()
     unpushed.add(await git.commit({
-      ...repo, message: `${message.replace(exact, '')}\n\nHora-Exata: ${now.toISOString()}`, tree, parent,
+      ...repo, message: `${message.replace(exact, '')}\n\nExact-Time: ${now.toISOString()}`, tree, parent,
       ref: `refs/heads/${await branch()}`,
-      author: { name: author, email: 'shared-mind@localhost', timestamp: Math.floor(now.getTime() / 1000) },
+      author: { name: author, email: 'myswarm@localhost', timestamp: Math.floor(now.getTime() / 1000) },
     }))
   }
 
@@ -192,20 +192,20 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
     let body: string
     try {
       body = (await convert((await git.readBlob({ ...repo, oid })).blob, name.slice(name.lastIndexOf('.')).toLowerCase())).trim()
-      if (!body) body = '_O arquivo não tem texto que possa ser extraído. Pode ser uma digitalização._'
+      if (!body) body = '_This file has no text that can be extracted. It may be a scan._'
     } catch {
       // One broken document must not stop the sync, nor be retried on every one.
       // The library's message repeats the whole file, so it stays out of the note.
-      body = '_Não foi possível converter este arquivo._'
+      body = '_This file could not be converted._'
     }
     return `---\nsource: ${name}\nsource-hash: ${oid}\n---\n\n${body}\n`
   }
 
   function checkNew(path: string, notes: Note[], replacing?: string) {
-    if (!isSafePath(path) || !isNote(path) || !path.split('/').every(isValidName)) throw new Error(`Nome de nota inválido: ${path}`)
+    if (!isSafePath(path) || !isNote(path) || !path.split('/').every(isValidName)) throw new Error(`Invalid note name: ${path}`)
     // Unique in the whole brain: links carry only the name, and a second one would steal them.
     const same = linkResolver(notes.map(note => note.path).filter(other => other !== replacing))(titleOf(path))
-    if (same) throw new Error(`Já existe uma nota com esse nome: ${same}`)
+    if (same) throw new Error(`A note with this name already exists: ${same}`)
   }
 
   async function commitDrafts() {
@@ -220,7 +220,7 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
       if (text === null || isLoose(text)) files.delete(path)
       else files.set(path, typeof text === 'string' ? await entryOf(text) : { oid: text.oid, mode: '100644' })
     }
-    const message = paths.length === 1 ? `Atualiza ${titleOf(paths[0])}` : `Atualiza ${paths.length} notas`
+    const message = paths.length === 1 ? `Update ${titleOf(paths[0])}` : `Update ${paths.length} notes`
     await commit(files, message, parent ? [parent] : [])
     await writeDrafts(kept)
   }
@@ -261,7 +261,7 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
       merged.set(copy, o)
       copies.push(copy)
     }
-    await commit(merged, 'Junta mudanças do GitHub', [ours, theirs])
+    await commit(merged, 'Merge changes from GitHub', [ours, theirs])
     return copies
   }
 
@@ -293,7 +293,7 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
       // The map goes in the commit that changed it, so history has one entry per change.
       const made = (await git.readCommit({ ...repo, oid: parent })).commit
       if ((await writeTree(files)) !== made.tree) await commit(files, made.message.trim(), made.parent)
-    } else await commit(files, added ? 'Prepara o cérebro' : 'Atualiza o mapa', parent ? [parent] : [])
+    } else await commit(files, added ? 'Set up the memory' : 'Update the map', parent ? [parent] : [])
   }
 
   async function fetch() {
@@ -306,7 +306,7 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
 
   async function run(push: boolean, withDefaults = false): Promise<SyncResult> {
     try {
-      if (!(await config(`remote.${remote}.url`))) throw new BrainError('failed', 'Nenhum repositório conectado')
+      if (!(await config(`remote.${remote}.url`))) throw new BrainError('failed', 'No repository connected')
       await commitDrafts()
       for (let attempt = 1; ; attempt++) {
         await fetch()
@@ -339,8 +339,8 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
       const attempt = async (): Promise<SyncResult> => {
         const url = cleanUrl(address)
         const current = connected && (await config(`remote.${remote}.url`))
-        if (current && current !== url) throw new BrainError('other-repo', `Este aparelho já usa ${current}`)
-        if (await isPublic(http, url)) throw new BrainError('public', 'O repositório é público')
+        if (current && current !== url) throw new BrainError('other-repo', `This device already uses ${current}`)
+        if (await isPublic(http, url)) throw new BrainError('public', 'The repository is public')
         await token.set(newToken.trim())
         const refs = await git.listServerRefs({ ...network, url, prefix: 'HEAD', symrefs: true })
         if (!current) {
@@ -401,7 +401,7 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
       try {
         await fetch()
         const note = (await load()).find(note => note.path === path)
-        if (!note) throw new Error(`Nota não encontrada: ${path}`)
+        if (!note) throw new Error(`Note not found: ${path}`)
         const drafts = await readDrafts()
         if (!isLoose(drafts[path])) await writeDrafts({ ...drafts, [path]: { text: note.text, forget: true } })
       } catch (error) {
@@ -412,7 +412,7 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
 
     rename: (from, to) => exclusive(async () => {
       const notes = await load()
-      if (!notes.some(note => note.path === from)) throw new Error(`Nota não encontrada: ${from}`)
+      if (!notes.some(note => note.path === from)) throw new Error(`Note not found: ${from}`)
       if (from === to) return
       checkNew(to, notes, from)
       const drafts: Drafts = await readDrafts()
@@ -448,13 +448,13 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
 
     readFile: path => exclusive(async () => {
       const file = (await present()).get(path)
-      if (!file || !isAttachment(path)) throw new Error(`Arquivo não encontrado: ${path}`)
+      if (!file || !isAttachment(path)) throw new Error(`File not found: ${path}`)
       return (await git.readBlob({ ...repo, oid: file.oid })).blob
     }),
 
     attach: (name, bytes) => exclusive(async () => {
-      if (!isValidName(name) || !isAttachment(name)) throw new Error(`Nome de arquivo inválido: ${name}`)
-      if (bytes.length > 50 * 1024 * 1024) throw new Error('O arquivo passa de 50 MB')
+      if (!isValidName(name) || !isAttachment(name)) throw new Error(`Invalid file name: ${name}`)
+      if (bytes.length > 50 * 1024 * 1024) throw new Error('The file is larger than 50 MB')
       const taken = new Set([...(await present()).keys()].map(path => path.toLowerCase()))
       const dot = name.lastIndexOf('.') < 1 ? name.length : name.lastIndexOf('.')
       let path = `files/${name}`
@@ -545,7 +545,7 @@ function cleanUrl(address: string) {
   const url = URL.canParse(address.trim()) ? new URL(address.trim()) : undefined
   const local = url?.hostname === 'localhost' || url?.hostname === '127.0.0.1'
   if (!url || (url.protocol !== 'https:' && !(local && url.protocol === 'http:'))) {
-    throw new BrainError('not-found', 'Use o endereço HTTPS do repositório')
+    throw new BrainError('not-found', 'Use the HTTPS address of the repository')
   }
   return url.origin + url.pathname.replace(/\/+$/, '').replace(/\.git$/, '') + '.git'
 }

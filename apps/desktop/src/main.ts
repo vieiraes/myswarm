@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, ipcMain, Menu, safeStorage, shell } from 'electron'
 import http from 'isomorphic-git/http/node'
-import { createBrain, type Platform } from '@shared-mind/services'
+import { createBrain, type Platform } from '@myswarm/services'
 import { methods } from './methods.ts'
 
 const dir = join(app.getPath('userData'), 'brain')
@@ -35,10 +35,10 @@ function tokenStore(): Platform['token'] {
 
 const brain = createBrain({
   fs, http, dir,
-  author: 'Memória Web (desktop)',
+  author: 'MySwarm (desktop)',
   token: tokenStore(),
   // Loaded on first use: the converters are heavy and most sessions never need them.
-  convert: async (...args) => (await import('@shared-mind/services/convert')).convert(...args),
+  convert: async (...args) => (await import('@myswarm/services/convert')).convert(...args),
 })
 
 function open() {
@@ -80,7 +80,7 @@ else {
     Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null)
     for (const name of methods) {
       ipcMain.handle(`brain:${name}`, (event, ...args) => {
-        if (event.senderFrame?.url.split('#')[0] !== pathToFileURL(page).href) throw new Error('Origem não permitida')
+        if (event.senderFrame?.url.split('#')[0] !== pathToFileURL(page).href) throw new Error('Origin not allowed')
         return (brain[name] as (...args: unknown[]) => unknown)(...args)
       })
     }

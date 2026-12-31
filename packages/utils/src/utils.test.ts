@@ -35,7 +35,7 @@ test('isSafePath refuses everything outside the vault', () => {
 
 test('isValidName and isNote', () => {
   for (const bad of ['', ' a', 'a/b', 'a:b', 'a?', '.a', 'a.', 'a#b', 'a]']) assert.equal(isValidName(bad), false, bad)
-  assert.equal(isValidName('Ideia (conflito 2026-12-30 101010)'), true)
+  assert.equal(isValidName('Ideia (conflict 2026-12-30 101010)'), true)
   assert.deepEqual(['a.md', 'AGENTS.md', 'graph/REPORT.md', 'a.png', 'notes/AGENTS.md'].filter(isNote), ['a.md', 'notes/AGENTS.md'])
 })
 
@@ -67,7 +67,7 @@ test('a link to an attachment is not broken', () => {
 
 test('the map files do not depend on note order, and an empty brain works', () => {
   assert.deepEqual(mapFiles(buildMap(notes)), mapFiles(buildMap([...notes].reverse())))
-  assert.match(mapFiles(buildMap([]))[1].text, /0 notas/)
+  assert.match(mapFiles(buildMap([]))[1].text, /0 notes/)
 })
 
 test('inline triple backticks do not swallow the links after them', () => {

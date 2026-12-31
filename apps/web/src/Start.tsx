@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { App } from '@shared-mind/pages/app'
-import { createWebviewBrain, fetchHttp } from '@shared-mind/services/webview'
+import { App } from '@myswarm/pages/app'
+import { createWebviewBrain, fetchHttp } from '@myswarm/services/webview'
 
 const TOKEN = 'shared-mind-token'
 
 window.brain = createWebviewBrain({
-  author: 'Memória Web (web)',
+  author: 'MySwarm (web)',
   http: fetchHttp(url => url.replace(/^https:\/\/github\.com\//, '/git/')),
   token: {
     get: async () => localStorage.getItem(TOKEN),
@@ -31,13 +31,13 @@ export function Start() {
     only.then(setMine)
   }, [])
   if (mine === undefined) return null
-  if (mine) return <App help="/ajuda" />
+  if (mine) return <App help="/help" />
   return (
     <main className="connect">
       <div>
-        <h1>Memória Web</h1>
-        <p>O app já está aberto em outra aba.</p>
-        <button className="primary" onClick={() => location.reload()}>Tentar de novo</button>
+        <h1>MySwarm</h1>
+        <p>The app is already open in another tab.</p>
+        <button className="primary" onClick={() => location.reload()}>Try again</button>
       </div>
     </main>
   )

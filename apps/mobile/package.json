@@ -1,5 +1,5 @@
 {
-  "name": "@shared-mind/mobile",
+  "name": "@myswarm/mobile",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,8 +9,8 @@
     "@capacitor/core": "^9.2.1",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/share": "^9.0.3",
-    "@shared-mind/pages": "*",
-    "@shared-mind/services": "*",
+    "@myswarm/pages": "*",
+    "@myswarm/services": "*",
     "buffer": "^6.0.3"
   },
   "devDependencies": {

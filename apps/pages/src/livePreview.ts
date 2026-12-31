@@ -1,7 +1,7 @@
 import { syntaxTree } from '@codemirror/language'
 import type { Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
-import { parseLinks } from '@shared-mind/utils'
+import { parseLinks } from '@myswarm/utils'
 
 class Text extends WidgetType {
   readonly text: string
@@ -37,7 +37,7 @@ class Checkbox extends WidgetType {
     const box = document.createElement('input')
     box.type = 'checkbox'
     box.checked = this.checked
-    box.setAttribute('aria-label', 'Tarefa')
+    box.setAttribute('aria-label', 'Task')
     box.onclick = event => {
       event.preventDefault()
       if (!view.state.readOnly) view.dispatch({ changes: { from: this.at + 1, to: this.at + 2, insert: this.checked ? ' ' : 'x' } })

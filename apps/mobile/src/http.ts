@@ -1,6 +1,6 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core'
 import type { HttpClient } from 'isomorphic-git'
-import { answer, fetchHttp, readBody } from '@shared-mind/services/webview'
+import { answer, fetchHttp, readBody } from '@myswarm/services/webview'
 
 /** Git over the system's HTTP: GitHub does not allow git requests from a web page. */
 const native: HttpClient = {

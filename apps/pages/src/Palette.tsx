@@ -17,7 +17,7 @@ export function Palette({ hint, choices, onClose, onCreate }: { hint: string; ch
   const wanted = plain(query).split(/\s+/)
   const shown = choices.filter(c => wanted.every(w => plain(`${c.detail ?? ''} ${c.label}`).includes(w))).slice(0, 50)
   if (onCreate && query.trim() && !shown.some(c => plain(c.label) === plain(query.trim()))) {
-    shown.push({ label: `Criar "${query.trim()}"`, run: () => onCreate(query.trim()) })
+    shown.push({ label: `Create "${query.trim()}"`, run: () => onCreate(query.trim()) })
   }
   const pick = (choice?: Choice) => {
     if (!choice) return

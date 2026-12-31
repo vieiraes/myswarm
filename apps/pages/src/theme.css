@@ -1,5 +1,5 @@
-/* Aparência no estilo do GitHub. Valores de @primer/primitives 11.10.1 (MIT): light e dark-dimmed.
-   O styles.css fica perto do original, e este arquivo, carregado depois, muda o que for preciso. */
+/* GitHub-like look. Values from @primer/primitives 11.10.1 (MIT): light and dark-dimmed.
+   styles.css stays close to the original; this file loads after it and changes what is needed. */
 @import './styles.css';
 
 :root {
@@ -43,7 +43,7 @@ input:not([type='checkbox']):not(.title) { border-color: var(--control-line); pa
 .topbar { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
 .topbar > :nth-child(2) { margin-left: auto; }
 
-/* Conexão */
+/* Connection */
 .connect { display: block; place-items: normal; padding: 0 0 env(safe-area-inset-bottom); }
 .connect .topbar { padding-inline: max(16px, calc(50% - 506px)); }
 .connect .columns { display: grid; grid-template-columns: 5fr 7fr; gap: 48px; max-width: 1012px; margin: 56px auto 32px; padding-inline: 16px; align-items: start; }
@@ -103,7 +103,7 @@ article > * { max-width: 760px; }
 input.title, h1.title { font-weight: 600; }
 .notice { border-radius: 6px; }
 
-/* Início */
+/* Home */
 .home > * { max-width: 1120px; }
 .home .actions { gap: 8px; margin-block: 12px 20px; }
 .home .actions button { color: var(--text); }
@@ -132,7 +132,7 @@ input.title, h1.title { font-weight: 600; }
 .added { color: var(--success); } .removed { color: var(--danger); } .edited { color: var(--attention); }
 .diff { background: var(--bg); font-family: var(--mono); font-size: 12px; }
 
-/* Núcleo: o que está ligado, as IAs leem; o que está solto é só da pessoa. */
+/* Core: AIs read what is linked; what is loose belongs to the person only. */
 .home > .core { max-width: none; }
 .core { position: relative; display: grid; grid-template: 'loose scene inside' minmax(0, 1fr) / minmax(250px, 290px) minmax(0, 1fr) auto; gap: 16px; min-height: min(720px, calc(100dvh - 190px)); margin-bottom: 24px; }
 .core h2 { white-space: nowrap; margin: 0; font-size: 14px; font-weight: 600; color: var(--text); }
@@ -218,7 +218,7 @@ input.title, h1.title { font-weight: 600; }
 .help .primary { color: #fff; }
 .help h1 { font-weight: 600; font-size: 32px; }
 
-/* Movimento: desliza e aparece. Só transform e opacity, sem atrasar digitação nem sincronização. */
+/* Motion: slide and fade. Only transform and opacity, never delaying typing or syncing. */
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 @keyframes from-left { from { transform: translateX(-100%); } }
 @keyframes from-right { from { transform: translateX(100%); } }

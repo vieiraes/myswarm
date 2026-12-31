@@ -5,8 +5,8 @@ import { Core, Forget } from './Core.tsx'
 import { Kind, kindOf, type KindFolder } from './Kind.tsx'
 import { Leave } from './Leave.tsx'
 import { Command, FilePlus, Files, GitFork, House, LogOut, Menu, PanelLeft, PanelRight, Paperclip, RefreshCw, Repo, Search, Trash2, X } from './icons.ts'
-import type { Note, SyncResult } from '@shared-mind/model'
-import { buildMap, descriptionOf, folderOf, isNote, isValidName, linkResolver, maskCode, titleOf } from '@shared-mind/utils'
+import type { Note, SyncResult } from '@myswarm/model'
+import { buildMap, descriptionOf, folderOf, isNote, isValidName, linkResolver, maskCode, titleOf } from '@myswarm/utils'
 import { Attachment } from './Attachment.tsx'
 import { Connect, explain } from './Connect.tsx'
 import { Editor } from './Editor.tsx'
@@ -16,11 +16,11 @@ import { Home } from './Home.tsx'
 import { Palette, type Choice } from './Palette.tsx'
 
 const GRAPH = 'graph:'
-const isLeftover = (note: Note) => /(^|\/)Sem título( \d+)?\.md$/.test(note.path) && !note.text.trim()
+const isLeftover = (note: Note) => /(^|\/)(Untitled|Sem título)( \d+)?\.md$/.test(note.path) && !note.text.trim()
 const small = () => matchMedia('(max-width: 768px)').matches
 /** A typed name becomes one file: a slash in it would silently make a folder. */
 function pathOf(folder: string, name: string) {
-  if (!isValidName(name)) throw new Error(`O nome "${name}" não pode ter \\ / : * ? " < > | # ^ [ ] nem começar ou terminar com ponto`)
+  if (!isValidName(name)) throw new Error(`The name "${name}" cannot contain \\ / : * ? " < > | # ^ [ ] or start or end with a dot`)
   return `${folder && `${folder}/`}${name}.md`
 }
 const messageOf = (error: unknown) => (error as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
@@ -117,10 +117,10 @@ export function App({ help }: { help?: string }) {
 
   function finished(result: SyncResult) {
     if (result.ok) {
-      setStatus(`Sincronizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 })}`)
-      if (result.conflicts.length) setNotice(`Houve conflito. Sua versão foi guardada em: ${result.conflicts.map(titleOf).join(', ')}`)
+      setStatus(`Synced at ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 })}`)
+      if (result.conflicts.length) setNotice(`There was a conflict. Your version was kept in: ${result.conflicts.map(titleOf).join(', ')}`)
     } else {
-      setStatus(result.error === 'offline' ? 'Sem conexão' : 'Não sincronizado')
+      setStatus(result.error === 'offline' ? 'Offline' : 'Not synced')
       if (result.error === 'auth') setAsking(true)
       setNotice(explain(result))
     }
@@ -130,7 +130,7 @@ export function App({ help }: { help?: string }) {
     if (busy) return
     // Locked before the first wait, so nothing is typed over a version about to change.
     setBusy(true)
-    setStatus('Sincronizando…')
+    setStatus('Syncing…')
     await attempt(async () => {
       finished(await window.brain[how]())
       await reload()
@@ -144,13 +144,13 @@ export function App({ help }: { help?: string }) {
     if (busy) return false
     setBusy(true)
     if (how === 'forget') setFading(path)
-    setStatus(how === 'remember' ? 'Enviando ao GitHub…' : 'Esquecendo…')
+    setStatus(how === 'remember' ? 'Sending to GitHub…' : 'Forgetting…')
     let done = false
     await attempt(async () => {
       const result = await window.brain[how](path)
       finished(result)
       done = result.ok
-      if (done) setStatus(how === 'remember' ? 'Lembrado. As suas IAs já podem ler.' : 'Esquecido. O histórico do GitHub ainda guarda a versão antiga.')
+      if (done) setStatus(how === 'remember' ? 'Remembered. Your AIs can read it now.' : 'Forgotten. The GitHub history still keeps the old version.')
       await reload()
       setRevision(revision => revision + 1)
     })
@@ -172,8 +172,8 @@ export function App({ help }: { help?: string }) {
           await reload()
           setRevision(revision => revision + 1)
           return result.ok
-            ? `Tudo foi sincronizado, mas houve conflito. Sua versão foi guardada em: ${result.conflicts.map(titleOf).join(', ')}. Confira antes de sair.`
-            : `Nada foi apagado. ${explain(result)}`
+            ? `Everything was synced, but there was a conflict. Your version was kept in: ${result.conflicts.map(titleOf).join(', ')}. Check it before you sign out.`
+            : `Nothing was erased. ${explain(result)}`
         }
       }
       clearTimeout(timer.current)
@@ -222,7 +222,7 @@ export function App({ help }: { help?: string }) {
     setCreated(created => created + 1)
   }
 
-  // A note nobody named and nobody wrote in is a leftover of "Nova nota": it goes away once the person leaves it.
+  // A note nobody named and nobody wrote in is a leftover of "New reminder": it goes away once the person leaves it.
   // An empty note with a name, or one that another note links to, stays: the name already says something.
   useEffect(() => {
     if (busy || !url || creating.current) return
@@ -237,8 +237,8 @@ export function App({ help }: { help?: string }) {
   }, [notes, active, busy, url, created])
 
   function createIn(folder: string) {
-    let path = `${folder}/Sem título.md`
-    for (let i = 2; resolve(titleOf(path)); i++) path = `${folder}/Sem título ${i}.md`
+    let path = `${folder}/Untitled.md`
+    for (let i = 2; resolve(titleOf(path)); i++) path = `${folder}/Untitled ${i}.md`
     setFresh(path)
     create(path)
   }
@@ -270,7 +270,7 @@ export function App({ help }: { help?: string }) {
   })
   const rename = (from: string, name: string) => { moving.current = attempt(async () => { await move(from, pathOf(folderOf(from), name)) }) }
 
-  /** The answer to "Isso é sobre": the folder where the reminder will be remembered. */
+  /** The answer to "This is about": the folder where the reminder will be remembered. */
   async function choose(path: string, folder: KindFolder) {
     // A title still being typed is kept first.
     settled.current = undefined
@@ -282,7 +282,7 @@ export function App({ help }: { help?: string }) {
     await move(from, pathOf(folder, titleOf(from)))
   }
 
-  const remove = (path: string) => confirm(`Apagar "${titleOf(path)}"?`) && attempt(async () => {
+  const remove = (path: string) => confirm(`Delete "${titleOf(path)}"?`) && attempt(async () => {
     close(path)
     await window.brain.remove(path)
     await reload()
@@ -292,7 +292,7 @@ export function App({ help }: { help?: string }) {
     const chosen = [...list]
     if (!chosen.length) return
     setBusy(true)
-    setStatus('Convertendo…')
+    setStatus('Converting…')
     try {
       let added = ''
       const refused: string[] = []
@@ -334,19 +334,19 @@ export function App({ help }: { help?: string }) {
   }, [])
 
   const commands: (Choice & { key?: string })[] = [
-    { label: 'Início', run: () => show() },
-    { label: 'Novo lembrete', key: 'n', run: () => createIn('notes') },
-    { label: 'Abrir lembrete', key: 'o', run: () => setPalette('notes') },
-    { label: 'Abrir grafo', key: 'g', run: () => show(GRAPH) },
-    { label: 'Buscar em todos os lembretes', key: 'shift+f', run: () => setLeft('search') },
-    { label: 'Sincronizar memória local com a web', key: 'shift+s', run: () => sync() },
-    { label: 'Adicionar arquivo', run: () => picker.current!.click() },
-    { label: 'Mostrar ou ocultar memória', run: () => setLeft(left ? null : 'files') },
-    { label: 'Mostrar ou ocultar links', run: () => setRight(!right) },
-    { label: 'Fechar aba', key: 'w', run: () => active && close(active) },
-    ...(active && active !== GRAPH ? [{ label: 'Apagar arquivo atual', run: () => { remove(active) } }] : []),
-    { label: 'Trocar token do GitHub', run: () => { setNotice(''); setAsking(true) } },
-    { label: 'Sair', run: () => setLeaving(true) },
+    { label: 'Home', run: () => show() },
+    { label: 'New reminder', key: 'n', run: () => createIn('notes') },
+    { label: 'Open reminder', key: 'o', run: () => setPalette('notes') },
+    { label: 'Open graph', key: 'g', run: () => show(GRAPH) },
+    { label: 'Search all reminders', key: 'shift+f', run: () => setLeft('search') },
+    { label: 'Sync this device with the web', key: 'shift+s', run: () => sync() },
+    { label: 'Add file', run: () => picker.current!.click() },
+    { label: 'Show or hide memory', run: () => setLeft(left ? null : 'files') },
+    { label: 'Show or hide links', run: () => setRight(!right) },
+    { label: 'Close tab', key: 'w', run: () => active && close(active) },
+    ...(active && active !== GRAPH ? [{ label: 'Delete current file', run: () => { remove(active) } }] : []),
+    { label: 'Change GitHub token', run: () => { setNotice(''); setAsking(true) } },
+    { label: 'Sign out', run: () => setLeaving(true) },
   ]
   const latest = useRef(commands)
   latest.current = commands
@@ -366,7 +366,7 @@ export function App({ help }: { help?: string }) {
   }, [])
 
   const toast = notice && (
-    <div className="notice" role="alert"><span>{notice}</span><button className="icon" aria-label="Fechar aviso" onClick={() => setNotice('')}><X /></button></div>
+    <div className="notice" role="alert"><span>{notice}</span><button className="icon" aria-label="Dismiss notice" onClick={() => setNotice('')}><X /></button></div>
   )
   if (url === undefined) return <>{toast}</>
   if (!url || asking) {
@@ -400,7 +400,7 @@ export function App({ help }: { help?: string }) {
     </section>
   )
   const repository = new URL(url).pathname.slice(1).replace(/\.git$/, '')
-  const nameOf = (tab: string) => (tab === GRAPH ? 'Grafo' : titleOf(tab))
+  const nameOf = (tab: string) => (tab === GRAPH ? 'Graph' : titleOf(tab))
   const icon = (label: string, picture: ReactNode, run: () => void, pressed?: boolean, short = label) => (
     <button className="icon named" aria-label={label} title={label} aria-pressed={pressed} onClick={run}>{picture}<span>{short}</span></button>
   )
@@ -408,30 +408,30 @@ export function App({ help }: { help?: string }) {
 
   return (
     <div className="app" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); attach(e.dataTransfer.files) }}>
-      <input ref={picker} type="file" multiple hidden aria-label="Escolher arquivos" onChange={e => { attach(e.target.files!).then(() => { if (picker.current) picker.current.value = '' }) }} />
+      <input ref={picker} type="file" multiple hidden aria-label="Choose files" onChange={e => { attach(e.target.files!).then(() => { if (picker.current) picker.current.value = '' }) }} />
 
       <header className="topbar">
         <Brand />
         <p className="repo"><Repo /><span>{repository}</span></p>
-        <button className="button jump" onClick={() => setPalette('notes')}><Search /> Ir para um lembrete <kbd>Ctrl O</kbd></button>
-        {help && <a className="button" href={help} target="_blank">Ajuda</a>}
-        <button className="button" onClick={() => setLeaving(true)}><LogOut /> Sair</button>
+        <button className="button jump" onClick={() => setPalette('notes')}><Search /> Go to a reminder <kbd>Ctrl O</kbd></button>
+        {help && <a className="button" href={help} target="_blank">Help</a>}
+        <button className="button" onClick={() => setLeaving(true)}><LogOut /> Sign out</button>
       </header>
-      <div className="ribbon" role="toolbar" aria-label="Ações">
-        {icon('Início', <House />, () => show(), !active)}
-        {icon('Memória', <PanelLeft />, () => setLeft(left === 'files' ? null : 'files'), left === 'files')}
-        {icon('Buscar', <Search />, () => setLeft(left === 'search' ? null : 'search'), left === 'search')}
-        {icon('Novo lembrete', <FilePlus />, () => createIn('notes'))}
-        {icon('Grafo', <GitFork />, () => show(GRAPH), active === GRAPH)}
-        {icon('Adicionar arquivo', <Paperclip />, () => picker.current!.click())}
-        {icon('Comandos', <Command />, () => setPalette('commands'))}
-        {icon('Sincronizar', syncIcon, () => sync())}
+      <div className="ribbon" role="toolbar" aria-label="Actions">
+        {icon('Home', <House />, () => show(), !active)}
+        {icon('Memory', <PanelLeft />, () => setLeft(left === 'files' ? null : 'files'), left === 'files')}
+        {icon('Search', <Search />, () => setLeft(left === 'search' ? null : 'search'), left === 'search')}
+        {icon('New reminder', <FilePlus />, () => createIn('notes'))}
+        {icon('Graph', <GitFork />, () => show(GRAPH), active === GRAPH)}
+        {icon('Add file', <Paperclip />, () => picker.current!.click())}
+        {icon('Commands', <Command />, () => setPalette('commands'))}
+        {icon('Sync', syncIcon, () => sync())}
       </div>
 
       {(left || (right && note)) && <div className="shade" onClick={() => { setLeft(null); setRight(false) }} />}
 
       {left && (
-        <aside className="left" aria-label={left === 'files' ? 'Painel de memória' : 'Painel de busca'}>
+        <aside className="left" aria-label={left === 'files' ? 'Memory panel' : 'Search panel'}>
           {left === 'files' ? <Explorer paths={paths} current={active} onOpen={show} onCreate={createIn} /> : (
             <SearchPanel notes={notes} query={query} onQuery={setQuery} onOpen={show} />
           )}
@@ -439,19 +439,19 @@ export function App({ help }: { help?: string }) {
       )}
 
       <main>
-        <div className="tabs" role="tablist" aria-label="Abas">
+        <div className="tabs" role="tablist" aria-label="Tabs">
           {tabs.map(tab => (
             <div key={tab} className="tab" data-active={tab === active || undefined} onAuxClick={e => e.button === 1 && close(tab)}>
               <button role="tab" aria-selected={tab === active} onClick={() => setActive(tab)}>{nameOf(tab)}</button>
-              <button className="icon" aria-label={`Fechar ${nameOf(tab)}`} onClick={() => close(tab)}><X /></button>
+              <button className="icon" aria-label={`Close ${nameOf(tab)}`} onClick={() => close(tab)}><X /></button>
             </div>
           ))}
         </div>
         <header>
           <span className="menu">{icon('Menu', <Menu />, () => setLeft('files'))}</span>
-          <span className="where">{active === GRAPH ? 'Grafo' : !active ? 'Início' : active.replace(/\.md$/, '').split('/').join(' / ')}</span>
-          {active && active !== GRAPH && icon('Apagar', <Trash2 />, () => remove(active))}
-          <span className="menu">{icon('Comandos', <Command />, () => setPalette('commands'))}</span>
+          <span className="where">{active === GRAPH ? 'Graph' : !active ? 'Home' : active.replace(/\.md$/, '').split('/').join(' / ')}</span>
+          {active && active !== GRAPH && icon('Delete', <Trash2 />, () => remove(active))}
+          <span className="menu">{icon('Commands', <Command />, () => setPalette('commands'))}</span>
           {note && icon('Links', <PanelRight />, () => setRight(!right), right)}
         </header>
 
@@ -459,10 +459,10 @@ export function App({ help }: { help?: string }) {
         {note && (
           <article key={note.path}>
             <div className="thread" data-state={loose.includes(note.path) ? 'loose' : unsent.includes(note.path) ? 'changed' : 'kept'}>
-              <span>{loose.includes(note.path) ? 'Solto: só neste aparelho. As suas IAs ainda não leem.' : unsent.includes(note.path) ? 'Mudou aqui. As suas IAs ainda leem a versão anterior.' : 'Na memória. As suas IAs podem ler.'}</span>
-              {loose.includes(note.path) ? <button className="button primary" disabled={busy} onClick={() => connect(note.path, 'remember')}>Lembrar</button>
-                : unsent.includes(note.path) ? <button className="button" disabled={busy} onClick={() => sync()}>Sincronizar</button>
-                : <button className="button" disabled={busy} onClick={() => setForgetting(note.path)}>Esquecer</button>}
+              <span>{loose.includes(note.path) ? 'Loose: only on this device. Your AIs cannot read it yet.' : unsent.includes(note.path) ? 'Changed here. Your AIs still read the previous version.' : 'In memory. Your AIs can read it.'}</span>
+              {loose.includes(note.path) ? <button className="button primary" disabled={busy} onClick={() => connect(note.path, 'remember')}>Remember</button>
+                : unsent.includes(note.path) ? <button className="button" disabled={busy} onClick={() => sync()}>Sync</button>
+                : <button className="button" disabled={busy} onClick={() => setForgetting(note.path)}>Forget</button>}
             </div>
             <Title value={titleOf(note.path)} fresh={note.path === fresh} disabled={busy} onRename={name => rename(note.path, name)} />
             {loose.includes(note.path) && kindOf(note.path) && <Kind value={kindOf(note.path)!} onChoose={folder => choose(note.path, folder)} />}
@@ -481,8 +481,8 @@ export function App({ help }: { help?: string }) {
             <Core repository={repository} paths={paths} links={cited} loose={loose} unsent={unsent} busy={busy} fading={fading} onOpen={show} onCreate={() => createIn('notes')} onAttach={() => picker.current!.click()}
               onRemember={path => connect(path, 'remember')} onForget={setForgetting} onSync={() => sync()} />
             <div className="actions">
-              {!linking && <button className="button" onClick={() => setLinking(true)}>Ligar uma IA</button>}
-              <button className="button only-small" onClick={() => setLeaving(true)}><LogOut /> Sair</button>
+              {!linking && <button className="button" onClick={() => setLinking(true)}>Connect an AI</button>}
+              <button className="button only-small" onClick={() => setLeaving(true)}><LogOut /> Sign out</button>
             </div>
             {linking && <LinkBox url={url} onClose={() => setLinking(false)} />}
             <Home version={version} exists={path => paths.includes(path)} onOpen={show} />
@@ -491,36 +491,36 @@ export function App({ help }: { help?: string }) {
       </main>
 
       {right && note && (
-        <aside className="right" aria-label="Links do lembrete">
-          {links('Citada por', backlinks.map(e => e.from))}
+        <aside className="right" aria-label="Reminder links">
+          {links('Mentioned by', backlinks.map(e => e.from))}
           {links('Links', outgoing.map(e => e.to))}
-          {links('Ligações sugeridas', suggested.map(e => (e.from === active ? e.to : e.from)))}
+          {links('Suggested links', suggested.map(e => (e.from === active ? e.to : e.from)))}
         </aside>
       )}
 
       <footer>
         <span role="status">{status}</span>
-        {note && <span>{backlinks.length} citações</span>}
-        {note && <span>{words} palavras</span>}
+        {note && <span>{backlinks.length} mentions</span>}
+        {note && <span>{words} words</span>}
       </footer>
 
-      <nav className="bottom" aria-label="Navegação">
-        {icon('Início', <House />, () => show(), !active)}
-        {icon('Memória', <Files />, () => setLeft('files'))}
-        {icon('Buscar', <Search />, () => setLeft('search'))}
-        {icon('Novo lembrete', <FilePlus />, () => createIn('notes'), undefined, 'Novo')}
-        {icon('Grafo', <GitFork />, () => show(GRAPH))}
-        {icon('Sincronizar', syncIcon, () => sync())}
+      <nav className="bottom" aria-label="Navigation">
+        {icon('Home', <House />, () => show(), !active)}
+        {icon('Memory', <Files />, () => setLeft('files'))}
+        {icon('Search', <Search />, () => setLeft('search'))}
+        {icon('New reminder', <FilePlus />, () => createIn('notes'), undefined, 'New')}
+        {icon('Graph', <GitFork />, () => show(GRAPH))}
+        {icon('Sync', syncIcon, () => sync())}
       </nav>
 
       {palette === 'notes' && (
-        <Palette hint="Abrir ou criar lembrete" onClose={() => setPalette(undefined)} onCreate={name => attempt(async () => create(pathOf('notes', name)))}
+        <Palette hint="Open or create a reminder" onClose={() => setPalette(undefined)} onCreate={name => attempt(async () => create(pathOf('notes', name)))}
           choices={paths.map(path => ({ label: titleOf(path), detail: folderOf(path), run: () => show(path) }))} />
       )}
-      {palette === 'commands' && <Palette hint="Escolha um comando" onClose={() => setPalette(undefined)} choices={commands} />}
+      {palette === 'commands' && <Palette hint="Choose a command" onClose={() => setPalette(undefined)} choices={commands} />}
       {forgetting && <Forget path={forgetting} onClose={() => setForgetting(undefined)} onForget={() => connect(forgetting, 'forget')} />}
       {leaving && (
-        <Leave place={help ? 'navegador' : 'aparelho'} repository={repository} busy={busy} onLeave={leave} onClose={() => setLeaving(false)}
+        <Leave place={help ? 'browser' : 'device'} repository={repository} busy={busy} onLeave={leave} onClose={() => setLeaving(false)}
           check={async () => { await flush(); return window.brain.unsynced() }} />
       )}
       {toast}
@@ -539,7 +539,7 @@ function Title({ value, fresh, disabled, onRename }: { value: string; fresh: boo
     setText(value)
   }
   return (
-    <input ref={input} className="title" aria-label="Título" value={text} disabled={disabled} onChange={e => setText(e.target.value)} onBlur={done}
+    <input ref={input} className="title" aria-label="Title" value={text} disabled={disabled} onChange={e => setText(e.target.value)} onBlur={done}
       onKeyDown={e => {
         if (e.key === 'Enter') e.currentTarget.blur()
         if (e.key === 'Escape') setText(value)
@@ -556,9 +556,9 @@ function SearchPanel({ notes, query, onQuery, onOpen }: { notes: Note[]; query: 
   })
   return (
     <div className="search">
-      <input autoFocus type="search" placeholder="Buscar" aria-label="Buscar nos lembretes" value={query} onChange={e => onQuery(e.target.value)} />
-      {wanted && <p className="hint">{found.length} {found.length === 1 ? 'resultado' : 'resultados'}</p>}
-      <ul aria-label="Resultados">
+      <input autoFocus type="search" placeholder="Search" aria-label="Search reminders" value={query} onChange={e => onQuery(e.target.value)} />
+      {wanted && <p className="hint">{found.length} {found.length === 1 ? 'result' : 'results'}</p>}
+      <ul aria-label="Results">
         {found.slice(0, 100).map(({ path, piece }) => (
           <li key={path}><button onClick={() => onOpen(path)}><strong>{titleOf(path)}</strong><small>{piece}</small></button></li>
         ))}

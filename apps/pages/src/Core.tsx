@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react'
-import { isNote, titleOf } from '@shared-mind/utils'
+import { isNote, titleOf } from '@myswarm/utils'
 import { coreOn, middleOf, project, REACH, REST, spotOf, type Lobe, type Point } from './core3d.ts'
 import { FileText, FilePlus, Paperclip, RefreshCw, Trash2, X } from './icons.ts'
 
 const lobes: Lobe[] = ['projects', 'notes', 'people', 'files']
-const names: Record<Lobe, string> = { projects: 'Projetos', notes: 'Assuntos', people: 'Pessoas', files: 'Arquivos' }
+const names: Record<Lobe, string> = { projects: 'Projects', notes: 'Topics', people: 'People', files: 'Files' }
 const lobeOf = (path: string) => lobes.find(lobe => path.startsWith(`${lobe}/`)) ?? 'notes'
 /** The summary and the text the app extracts from each file are plumbing, not memories. */
 export const isMemory = (path: string) => path !== 'index.md' && !(path.startsWith('files/') && isNote(path))
@@ -433,17 +433,17 @@ export function Core({ repository, paths, links, loose, unsent, busy, fading, on
     goal.current = { ...REST }
     Object.assign(rope, { mode: 'send', since: performance.now() })
     wake.current()
-    setSaid(`Enviando “${titleOf(path)}” ao GitHub…`)
+    setSaid(`Sending “${titleOf(path)}” to GitHub…`)
     if (await onRemember(path)) {
       await new Promise(done => setTimeout(done, rest(rope.since)))
       if (line.current === rope) line.current = undefined
       born.current = { path, at: performance.now() }
       navigator.vibrate?.(20)
-      setSaid(`Lembrado: “${titleOf(path)}”. As suas IAs já podem ler.`)
+      setSaid(`Remembered: “${titleOf(path)}”. Your AIs can read it now.`)
       wake.current()
     } else {
       release(true)
-      setSaid(`“${titleOf(path)}” não chegou ao GitHub.`)
+      setSaid(`“${titleOf(path)}” did not reach GitHub.`)
     }
   }
 
@@ -526,35 +526,35 @@ export function Core({ repository, paths, links, loose, unsent, busy, fading, on
   const listed = lobe ? memories.filter(path => lobeOf(path) === lobe) : []
   const count = memories.length
   return (
-    <section className="core" ref={root} aria-label="Núcleo da memória" data-pulling={pulling} data-over={over || undefined} onPointerMove={event => { if (!press.current) move(event) }} onPointerLeave={() => { if (!press.current) { goal.current = { ...REST }; setNear(undefined); wake.current() } }}>
+    <section className="core" ref={root} aria-label="Memory core" data-pulling={pulling} data-over={over || undefined} onPointerMove={event => { if (!press.current) move(event) }} onPointerLeave={() => { if (!press.current) { goal.current = { ...REST }; setNear(undefined); wake.current() } }}>
       <div className="scene" ref={scene}>
-        <p className="count"><strong>{count ? `Lembro de ${count} ${count === 1 ? 'coisa' : 'coisas'}` : 'Ainda não lembro de nada'}</strong><span>{
-          pulling === 'in' ? (over ? 'Solte para lembrar' : 'Leve a linha até o núcleo')
-            : pulling === 'out' ? (line.current?.mode === 'send' ? 'Esquecendo…' : over ? 'Solte para esquecer' : 'Leve a linha até a zona do esquecimento')
-            : near ? titleOf(near) : `Conectado a ${repository}. As suas IAs podem ler.`
+        <p className="count"><strong>{count ? `I remember ${count} ${count === 1 ? 'thing' : 'things'}` : 'I remember nothing yet'}</strong><span>{
+          pulling === 'in' ? (over ? 'Release to remember' : 'Pull the line to the core')
+            : pulling === 'out' ? (line.current?.mode === 'send' ? 'Forgetting…' : over ? 'Release to forget' : 'Pull the line to the forgetting zone')
+            : near ? titleOf(near) : `Connected to ${repository}. Your AIs can read it.`
         }</span></p>
         <canvas className="solid" ref={solid} aria-hidden="true" onPointerDown={event => down(event, 'brain')} {...drag} />
-        <div className="lobes" role="group" aria-label="Regiões da memória">
+        <div className="lobes" role="group" aria-label="Memory regions">
           {lobes.map(name => (
             <button key={name} ref={tag => { tags.current[name] = tag }} className="lobe" data-lobe={name} aria-pressed={lobe === name} onClick={() => setLobe(lobe === name ? undefined : name)}>
               {names[name]} <span className="count-of">{memories.filter(path => lobeOf(path) === name).length}</span>
             </button>
           ))}
         </div>
-        <div className="zone" ref={zone}><Trash2 /><span><b>Zona do esquecimento</b>{
-          pulling === 'out' && line.current && !isNote(line.current.path) ? 'Arquivo não volta a ser lembrete. Abra e use Apagar.' : 'Arraste para cá o que não quer mais lembrar'
+        <div className="zone" ref={zone}><Trash2 /><span><b>Forgetting zone</b>{
+          pulling === 'out' && line.current && !isNote(line.current.path) ? 'A file cannot become a reminder again. Open it and use Delete.' : 'Drag here what you no longer want remembered'
         }</span></div>
-        {unsent.some(isMemory) && <button className="button changed" disabled={busy} onClick={onSync}><RefreshCw className={busy ? 'spin' : ''} /> Mudou aqui: sincronizar com a web</button>}
+        {unsent.some(isMemory) && <button className="button changed" disabled={busy} onClick={onSync}><RefreshCw className={busy ? 'spin' : ''} /> Changed here: sync with the web</button>}
       </div>
 
       <div className="loose">
-        <header><h2>Lembretes soltos <span className="count-of">{waiting.length}</span></h2><button className="button primary" aria-label="Novo lembrete" onClick={onCreate}><FilePlus /> Novo</button></header>
-        <p className="hint">{waiting.length ? 'Só neste aparelho. Puxe a linha até o núcleo para virar memória.' : 'O que você escrever aparece aqui, solto. Só vira memória quando você ligar ao núcleo.'}</p>
+        <header><h2>Loose reminders <span className="count-of">{waiting.length}</span></h2><button className="button primary" aria-label="New reminder" onClick={onCreate}><FilePlus /> New</button></header>
+        <p className="hint">{waiting.length ? 'Only on this device. Pull the line to the core to make it memory.' : 'What you write shows up here, loose. It becomes memory only when you link it to the core.'}</p>
         <ul>
           {waiting.map(path => (
             <li key={path} className="card" data-path={path} onPointerDown={event => down(event, 'card', path)} {...drag}>
               <button className="open" title={path} onClick={() => onOpen(path)}>{titleOf(path)}</button>
-              <button className="button keep" disabled={busy} aria-label={`Lembrar ${titleOf(path)}`} onClick={() => remember(path)}>Lembrar</button>
+              <button className="button keep" disabled={busy} aria-label={`Remember ${titleOf(path)}`} onClick={() => remember(path)}>Remember</button>
               <Hook />
             </li>
           ))}
@@ -562,15 +562,15 @@ export function Core({ repository, paths, links, loose, unsent, busy, fading, on
       </div>
 
       {lobe && (
-        <div className="inside" role="region" aria-label={`Memórias em ${names[lobe]}`}>
-          <header><h2>{names[lobe]}</h2><button className="icon" aria-label="Fechar lista" onClick={() => setLobe(undefined)}><X /></button></header>
-          {lobe === 'files' && <><p className="hint">PDF, Word, Excel, imagens e outros, até 50 MB.</p><button className="button" disabled={busy} onClick={onAttach}><Paperclip /> Adicionar arquivo</button></>}
-          {!listed.length && <p className="hint">Nada aqui ainda.</p>}
+        <div className="inside" role="region" aria-label={`Memories in ${names[lobe]}`}>
+          <header><h2>{names[lobe]}</h2><button className="icon" aria-label="Close list" onClick={() => setLobe(undefined)}><X /></button></header>
+          {lobe === 'files' && <><p className="hint">PDF, Word, Excel, images and more, up to 50 MB.</p><button className="button" disabled={busy} onClick={onAttach}><Paperclip /> Add file</button></>}
+          {!listed.length && <p className="hint">Nothing here yet.</p>}
           <ul>
             {listed.map(path => (
               <li key={path} onPointerEnter={() => setNear(path)} onFocus={() => setNear(path)}>
                 <button className="open" title={path} onClick={() => onOpen(path)}><FileText /> <span>{titleOf(path)}</span></button>
-                {isNote(path) && <button className="button cut" disabled={busy} aria-label={`Esquecer ${titleOf(path)}`} onClick={() => onForget(path)}>Esquecer</button>}
+                {isNote(path) && <button className="button cut" disabled={busy} aria-label={`Forget ${titleOf(path)}`} onClick={() => onForget(path)}>Forget</button>}
               </li>
             ))}
           </ul>
@@ -590,13 +590,13 @@ export function Forget({ path, onForget, onClose }: { path: string; onForget(): 
   useEffect(() => dialog.current!.showModal(), [])
   return (
     <dialog className="leave" ref={dialog} aria-labelledby="forget-title" onClose={onClose}>
-      <h1 id="forget-title">Esquecer “{titleOf(path)}”?</h1>
-      <p>Sai da memória e volta a ser um lembrete solto, só neste aparelho. As suas IAs deixam de encontrar.</p>
-      <h2>O que não some</h2>
-      <p>O histórico do GitHub ainda guarda a versão antiga. Se for uma senha, troque a senha.</p>
+      <h1 id="forget-title">Forget “{titleOf(path)}”?</h1>
+      <p>It leaves the memory and goes back to being a loose reminder, only on this device. Your AIs will no longer find it.</p>
+      <h2>What does not go away</h2>
+      <p>The GitHub history still keeps the old version. If it was a password, change that password.</p>
       <div className="choices">
-        <button type="button" className="button" onClick={() => dialog.current!.close()}>Manter</button>
-        <button type="button" className="button risky" onClick={() => { dialog.current!.close(); onForget() }}>Esquecer</button>
+        <button type="button" className="button" onClick={() => dialog.current!.close()}>Keep it</button>
+        <button type="button" className="button risky" onClick={() => { dialog.current!.close(); onForget() }}>Forget</button>
       </div>
     </dialog>
   )

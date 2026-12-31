@@ -1,27 +1,27 @@
 {
-  "name": "@shared-mind/desktop",
+  "name": "@myswarm/desktop",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@shared-mind/model": "*",
-    "@shared-mind/pages": "*",
-    "@shared-mind/services": "*",
+    "@myswarm/model": "*",
+    "@myswarm/pages": "*",
+    "@myswarm/services": "*",
     "electron": "45.8.3",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2"
   },
-  "productName": "Memória Web",
-  "description": "Notas em Markdown, compartilhadas com a sua IA pelo GitHub",
+  "productName": "MySwarm",
+  "description": "One shared memory for all your AIs, in your own GitHub repository",
   "author": "José Diniz",
   "main": "dist/main.js",
   "scripts": {
-    "build": "npm run build -w @shared-mind/pages && node build.mjs",
+    "build": "npm run build -w @myswarm/pages && node build.mjs",
     "start": "npm run build && electron .",
     "dist": "npm run build && electron-builder"
   },
   "build": {
-    "appId": "dev.josediniz.sharedmind",
+    "appId": "dev.fly.myswarm",
     "files": [
       "dist"
     ],
@@ -43,7 +43,7 @@
         "dmg"
       ]
     },
-    "executableName": "shared-mind"
+    "executableName": "myswarm"
   },
   "dependencies": {
     "jszip": "^3.10.2",

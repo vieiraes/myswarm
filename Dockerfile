@@ -8,12 +8,12 @@ COPY apps/pages/package.json apps/pages/
 COPY apps/web/package.json apps/web/
 COPY apps/desktop/package.json apps/desktop/
 COPY apps/mobile/package.json apps/mobile/
-RUN npm ci --ignore-scripts --no-audit --no-fund -w @shared-mind/web -w @shared-mind/pages -w @shared-mind/services -w @shared-mind/utils -w @shared-mind/model
+RUN npm ci --ignore-scripts --no-audit --no-fund -w @myswarm/web -w @myswarm/pages -w @myswarm/services -w @myswarm/utils -w @myswarm/model
 COPY . .
 ENV STANDALONE=1 NEXT_TELEMETRY_DISABLED=1
-RUN npm run build -w @shared-mind/web
+RUN npm run build -w @myswarm/web
 
-# Só o servidor do Next e o que ele usa, para caber em 256 MB
+# Only the Next.js server and what it uses, to fit in 256 MB
 FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000

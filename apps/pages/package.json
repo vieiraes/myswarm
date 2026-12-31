@@ -1,5 +1,5 @@
 {
-  "name": "@shared-mind/pages",
+  "name": "@myswarm/pages",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,8 +12,8 @@
     "@codemirror/view": "^6.44.5",
     "@lezer/highlight": "^1.2.5",
     "@primer/octicons-react": "^19.44.0",
-    "@shared-mind/model": "*",
-    "@shared-mind/utils": "*",
+    "@myswarm/model": "*",
+    "@myswarm/utils": "*",
     "codemirror": "^6.0.2",
     "diff": "^10.0.1",
     "force-graph": "^1.52.1",
@@ -32,7 +32,8 @@
     "./app": "./src/App.tsx",
     "./styles.css": "./src/styles.css",
     "./theme.css": "./src/theme.css",
-    "./links": "./src/links.ts"
+    "./links": "./src/links.ts",
+    "./brand": "./src/Brand.tsx"
   },
   "scripts": {
     "build": "vite build"

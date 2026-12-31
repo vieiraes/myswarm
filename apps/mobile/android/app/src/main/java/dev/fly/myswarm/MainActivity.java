@@ -1,4 +1,4 @@
-package dev.josediniz.sharedmind;
+package dev.fly.myswarm;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

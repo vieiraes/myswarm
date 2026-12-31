@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronRight, FilePlus, FileText, Folder } from './icons.ts'
-import { byText, titleOf } from '@shared-mind/utils'
+import { byText, titleOf } from '@myswarm/utils'
 
 interface Props {
   paths: string[]
@@ -35,7 +35,7 @@ export function Explorer({ paths, current, onOpen, onCreate }: Props) {
                 }}>
                   {open ? <ChevronDown /> : <ChevronRight />}<Folder /><span>{folder}</span>
                 </button>
-                {path !== 'files' && <button className="icon add" aria-label={`Novo lembrete em ${path}`} onClick={() => onCreate(path)}><FilePlus /></button>}
+                {path !== 'files' && <button className="icon add" aria-label={`New reminder in ${path}`} onClick={() => onCreate(path)}><FilePlus /></button>}
               </div>
               {open && level(`${path}/`, depth + 1)}
             </li>
@@ -53,5 +53,5 @@ export function Explorer({ paths, current, onOpen, onCreate }: Props) {
       </ul>
     )
   }
-  return <nav className="explorer" aria-label="Memória">{level('', 0)}</nav>
+  return <nav className="explorer" aria-label="Memory">{level('', 0)}</nav>
 }

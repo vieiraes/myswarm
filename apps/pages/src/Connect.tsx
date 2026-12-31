@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import type { SyncResult } from '@shared-mind/model'
+import type { SyncResult } from '@myswarm/model'
 import { Alert, Check, Eye, RefreshCw } from './icons.ts'
 import { Brand } from './Brand.tsx'
 import { EXAMPLE, NEW_TOKEN } from './links.ts'
@@ -7,26 +7,26 @@ import { RepositoryStep, TokenStep } from './TokenGuide.tsx'
 
 export const explain = (result: SyncResult & { ok: false }) =>
   ({
-    offline: 'Sem conexão. Suas notas estão salvas neste aparelho.',
-    auth: 'O GitHub recusou o token. Informe um token válido.',
-    'not-found': 'Repositório não encontrado. Confira o endereço e o acesso do token.',
-    public: 'Esse repositório é público: qualquer pessoa leria as suas notas.',
+    offline: 'You are offline. Your notes are saved on this device.',
+    auth: 'GitHub refused the token. Enter a valid one.',
+    'not-found': 'Repository not found. Check the address and what the token can access.',
+    public: 'This repository is public: anyone could read your notes.',
     'other-repo': result.message,
-    failed: `Não foi possível sincronizar: ${result.message}`,
+    failed: `Could not sync: ${result.message}`,
   })[result.error]
 
 const problem = (result: SyncResult & { ok: false }): ReactNode =>
   ({
-    offline: <><b>Sem conexão.</b> Confira a internet e tente de novo.</>,
-    auth: <><b>O GitHub recusou o token.</b> Confira se ele não venceu, se o repositório das notas foi escolhido e se Contents está em Read and write. <a href={NEW_TOKEN} target="_blank" rel="noreferrer">Criar outro token</a></>,
-    'not-found': <><b>Repositório não encontrado.</b> Confira o endereço, que começa com https://. Se ele estiver certo, o token não tem acesso a esse repositório: crie outro e escolha ele.</>,
-    public: <><b>Esse repositório é público.</b> Qualquer pessoa leria as suas notas. No GitHub, abra Settings, depois Change visibility, e marque como privado. Ou crie um repositório novo.</>,
-    'other-repo': <><b>{result.message}.</b> Para trocar de repositório, cancele, clique em Sair e conecte o outro.</>,
-    failed: <><b>Não foi possível conectar.</b> {result.message}</>,
+    offline: <><b>You are offline.</b> Check your internet connection and try again.</>,
+    auth: <><b>GitHub refused the token.</b> Check that it has not expired, that the notes repository was selected and that Contents is set to Read and write. <a href={NEW_TOKEN} target="_blank" rel="noreferrer">Create another token</a></>,
+    'not-found': <><b>Repository not found.</b> Check the address, which starts with https://. If it is right, the token cannot access this repository: create another token and select the repository.</>,
+    public: <><b>This repository is public.</b> Anyone could read your notes. On GitHub, open Settings, then Change visibility, and make it private. Or create a new repository.</>,
+    'other-repo': <><b>{result.message}.</b> To switch repositories, cancel, click Sign out and connect the other one.</>,
+    failed: <><b>Could not connect.</b> {result.message}</>,
   })[result.error]
 
-const STEP = 'memoria-web-step'
-const titles = ['Crie um repositório só para as notas', 'Crie um token só para esse repositório', 'Cole os dois aqui']
+const STEP = 'myswarm-step'
+const titles = ['Create a repository just for your notes', 'Create a token just for that repository', 'Paste both here']
 
 /** `help` is the address of the help page. Only the web version has one, and only there the sync passes through a server. */
 export function Connect({ help, url, reason, onDone, onCancel }: { help?: string; url?: string; reason?: string; onDone(result: SyncResult & { ok: true }): void; onCancel?(): void }) {
@@ -62,26 +62,26 @@ export function Connect({ help, url, reason, onDone, onCancel }: { help?: string
     <form onSubmit={submit}>
       {error && <p className="flash danger" role="alert"><Alert /><span>{error}</span></p>}
       <label>
-        Repositório
+        Repository
         <input name="url" type="url" required placeholder={EXAMPLE} autoComplete="off" autoCapitalize="off" spellCheck={false} defaultValue={url} readOnly={!!url || busy} />
       </label>
       <div className="secret">
         <label>
-          Token de acesso
+          Access token
           <input name="token" type={visible ? 'text' : 'password'} required placeholder="github_pat_…" autoFocus={!!url} autoComplete="off" autoCapitalize="off" spellCheck={false} readOnly={busy} />
         </label>
-        <button type="button" className="button" aria-pressed={visible} onClick={() => setVisible(!visible)}><Eye /> {visible ? 'Esconder' : 'Mostrar'}</button>
+        <button type="button" className="button" aria-pressed={visible} onClick={() => setVisible(!visible)}><Eye /> {visible ? 'Hide' : 'Show'}</button>
       </div>
-      <button className="button primary wide" disabled={busy}>{busy && <RefreshCw className="spin" />}{busy ? 'Conectando…' : 'Conectar'}</button>
-      {onCancel && <button type="button" className="button wide" onClick={onCancel}>Cancelar</button>}
-      <p className="hint">O token vale como uma senha e fica guardado só neste aparelho. Não envie a ninguém.</p>
+      <button className="button primary wide" disabled={busy}>{busy && <RefreshCw className="spin" />}{busy ? 'Connecting…' : 'Connect'}</button>
+      {onCancel && <button type="button" className="button wide" onClick={onCancel}>Cancel</button>}
+      <p className="hint">The token works like a password and is stored only on this device. Do not share it.</p>
     </form>
   )
 
-  const top = <header className="topbar"><Brand />{help && <a className="button" href={help} target="_blank">Ajuda</a>}</header>
-  const foot = <p className="hint independent">Memória Web é um projeto independente, sem vínculo com o GitHub.</p>
+  const top = <header className="topbar"><Brand />{help && <a className="button" href={help} target="_blank">Help</a>}</header>
+  const foot = <p className="hint independent">MySwarm is an independent project, not affiliated with GitHub.</p>
 
-  if (url) return <main className="connect">{top}<div className="known"><h1>Informe um novo token</h1><div className="box"><div>{form}</div></div>{foot}</div></main>
+  if (url) return <main className="connect">{top}<div className="known"><h1>Enter a new token</h1><div className="box"><div>{form}</div></div>{foot}</div></main>
 
   const panels = [<RepositoryStep next={() => go(1)} />, <TokenStep next={() => go(2)} />, form]
   return (
@@ -89,22 +89,22 @@ export function Connect({ help, url, reason, onDone, onCancel }: { help?: string
       {top}
       <div className="columns">
         <div className="pitch">
-          <h1>Um caderno para você e as suas IAs.</h1>
-          <p className="lead">O que uma anota, a outra lê. Você não precisa explicar tudo de novo.</p>
-          <p><b>As notas são suas.</b> Ficam num repositório privado da sua conta do GitHub. Elas não vêm para quem fez este site. Sem cadastro e sem senha.</p>
-          {help && <p className="hint">Na versão web, a sincronização passa pelo servidor deste site, que apenas repassa ao GitHub e não guarda nada.</p>}
+          <h1>One memory for all your AIs.</h1>
+          <p className="lead">A single knowledge base for your projects. What one AI writes down, all of them can read.</p>
+          <p><b>The notes are yours.</b> They live in a private repository in your GitHub account, not with whoever made this site. No sign-up, no password.</p>
+          {help && <p className="hint">On the web, syncing goes through this site’s server, which only forwards it to GitHub and stores nothing.</p>}
         </div>
         <div className="box steps">
           <ol>
             {titles.map((title, i) => (
               <li key={title} data-state={i < step ? 'done' : i === step ? 'open' : 'next'}>
                 <span className="number" aria-hidden="true">{i < step ? <Check /> : i + 1}</span>
-                <h2><button type="button" ref={i === step ? heading : undefined} aria-expanded={i === step} onClick={() => go(i)}>{title}{i < step && <span className="sr-only">, concluído</span>}</button></h2>
+                <h2><button type="button" ref={i === step ? heading : undefined} aria-expanded={i === step} onClick={() => go(i)}>{title}{i < step && <span className="sr-only">, done</span>}</button></h2>
                 {i === step && <div className="panel">{panels[i]}</div>}
               </li>
             ))}
           </ol>
-          {step < 2 && <button type="button" className="skip" onClick={() => go(2)}>Já tenho o endereço e o token</button>}
+          {step < 2 && <button type="button" className="skip" onClick={() => go(2)}>I already have the address and the token</button>}
         </div>
       </div>
       {foot}

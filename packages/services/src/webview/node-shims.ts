@@ -7,7 +7,7 @@ export const extname = (path: string) => /(?<=[^/])\.[^./]*$/.exec(path)?.[0] ??
 export const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 /** For `unzipper`, used only to open .zip files. */
 export const Open = {}
-export const generateText = () => Promise.reject(new Error('indisponível'))
+export const generateText = () => Promise.reject(new Error('unavailable'))
 export class PassThrough {}
 export const URL = globalThis.URL
 export class JSDOM {
@@ -16,7 +16,7 @@ export class JSDOM {
     this.window = { document: new DOMParser().parseFromString(html, 'text/html') }
   }
 }
-const never = (): never => { throw new Error('indisponível fora do Node') }
+const never = (): never => { throw new Error('unavailable outside Node') }
 export {
   never as readFileSync, never as createReadStream, never as mkdtemp, never as unlink, never as rmdir, never as readFile, never as writeFile,
   never as tmpdir, never as join, never as resolve, never as fileURLToPath, never as inspect,

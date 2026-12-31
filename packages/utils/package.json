@@ -1,11 +1,11 @@
 {
-  "name": "@shared-mind/utils",
+  "name": "@myswarm/utils",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
-    "@shared-mind/model": "*",
+    "@myswarm/model": "*",
     "graphology": "^0.26.0",
     "graphology-communities-louvain": "^2.0.2"
   }

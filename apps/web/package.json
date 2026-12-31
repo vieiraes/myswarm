@@ -1,5 +1,5 @@
 {
-  "name": "@shared-mind/web",
+  "name": "@myswarm/web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -14,8 +14,8 @@
     "typescript": "^7.1.2"
   },
   "dependencies": {
-    "@shared-mind/pages": "*",
-    "@shared-mind/services": "*",
+    "@myswarm/pages": "*",
+    "@myswarm/services": "*",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

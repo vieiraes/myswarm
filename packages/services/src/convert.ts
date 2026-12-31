@@ -7,7 +7,7 @@ export async function convert(bytes: Uint8Array, extension: string): Promise<str
   if (extension === '.pptx') return slides(bytes)
   const source = /^\.(csv|html?)$/.test(extension) ? Buffer.from(decode(bytes)) : Buffer.from(bytes)
   const result = await markitdown.convertBuffer(source, { file_extension: extension })
-  if (!result) throw new Error('formato não reconhecido')
+  if (!result) throw new Error('format not recognized')
   // The PDF library marks every page, which would make a scan look like it had text.
   return extension === '.pdf' ? result.markdown.replace(/^-- \d+ of \d+ --$/gm, '').replace(/\n{3,}/g, '\n\n') : result.markdown
 }
@@ -28,7 +28,7 @@ async function slides(bytes: Uint8Array) {
     .map(name => Number(/^ppt\/slides\/slide(\d+)\.xml$/.exec(name)?.[1]))
     .filter(Boolean)
     .sort((a, b) => a - b)
-  if (!numbers.length) throw new Error('nenhum slide encontrado')
+  if (!numbers.length) throw new Error('no slides found')
   const unescape = (text: string) =>
     text.replace(/&(lt|gt|quot|apos|amp);/g, (_, name) => ({ lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' })[name as string]!)
   const parts = await Promise.all(numbers.map(async (number, i) => {

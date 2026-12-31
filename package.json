@@ -1,5 +1,5 @@
 {
-  "name": "shared-mind",
+  "name": "myswarm",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -20,10 +20,10 @@
   "scripts": {
     "test": "node --test packages/*/src/*.test.ts",
     "typecheck": "tsc -p .",
-    "build": "npm run build -w @shared-mind/desktop && npm run build -w @shared-mind/mobile",
-    "web": "npm run dev -w @shared-mind/web",
+    "build": "npm run build -w @myswarm/desktop && npm run build -w @myswarm/mobile",
+    "web": "npm run dev -w @myswarm/web",
     "test:e2e": "npm run build && playwright test",
-    "desktop": "npm start -w @shared-mind/desktop",
-    "android": "npm run sync -w @shared-mind/mobile && npm exec -w @shared-mind/mobile -- cap run android"
+    "desktop": "npm start -w @myswarm/desktop",
+    "android": "npm run sync -w @myswarm/mobile && npm exec -w @myswarm/mobile -- cap run android"
   }
 }

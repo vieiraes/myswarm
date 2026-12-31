@@ -1,9 +1,9 @@
-# Mesmo modelo do Virtual Office: a menor máquina, uma só, que dorme sem acesso.
-# Sem volume: o site não guarda nada, só repassa o Git ao GitHub.
-app = "memoria-web"
+# The smallest machine, only one, stopped while nobody visits.
+# No volume: the site stores nothing, it only forwards Git to GitHub.
+app = "myswarm"
 primary_region = "gru"
 
-# Rede de segurança contra picos de memória na máquina de 256 MB
+# Safety net for memory peaks on the 256 MB machine
 swap_size_mb = 256
 
 [http_service]

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import ForceGraph, { type LinkObject, type NodeObject } from 'force-graph'
-import type { BrainMap } from '@shared-mind/model'
+import type { BrainMap } from '@myswarm/model'
 
 interface Dot extends NodeObject {
   id: string
@@ -105,14 +105,14 @@ export function GraphView({ map, current, onOpen }: { map: BrainMap; current?: s
   }, [map, suggested])
 
   return (
-    <section className="graph" aria-label="Grafo">
+    <section className="graph" aria-label="Graph">
       <div ref={host} aria-hidden="true" />
       <label className="graph-options">
-        <input type="checkbox" checked={suggested} onChange={e => setSuggested(e.target.checked)} /> Ligações sugeridas
+        <input type="checkbox" checked={suggested} onChange={e => setSuggested(e.target.checked)} /> Suggested links
       </label>
-      <ul className="sr-only" aria-label="Notas do grafo">
+      <ul className="sr-only" aria-label="Notes in the graph">
         {map.nodes.map(n => (
-          <li key={n.path}><button onClick={() => onOpen(n.path)}>{`${n.title}, ${n.degree} ligações`}</button></li>
+          <li key={n.path}><button onClick={() => onOpen(n.path)}>{`${n.title}, ${n.degree} links`}</button></li>
         ))}
       </ul>
     </section>

@@ -1,5 +1,5 @@
 {
-  "name": "@shared-mind/services",
+  "name": "@myswarm/services",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,8 +10,8 @@
   },
   "dependencies": {
     "@capacitor/filesystem": "^9.0.0",
-    "@shared-mind/model": "*",
-    "@shared-mind/utils": "*",
+    "@myswarm/model": "*",
+    "@myswarm/utils": "*",
     "buffer": "^6.0.3",
     "diff3": "^0.0.3",
     "isomorphic-git": "^1.47.2",

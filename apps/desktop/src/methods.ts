@@ -1,4 +1,4 @@
-import type { BrainApi } from '@shared-mind/model'
+import type { BrainApi } from '@myswarm/model'
 
 // A record, so the compiler complains when BrainApi grows and this list does not.
 const all: Record<Exclude<keyof BrainApi, 'share'>, true> = {

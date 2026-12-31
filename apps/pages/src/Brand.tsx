@@ -1,9 +1,9 @@
 export const Brand = () => (
   <span className="brand">
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 12 6 6.5M12 12l6.5-5M12 12l-5 6M12 12l6 5.5" stroke="currentColor" strokeWidth="1.5" opacity=".55" />
-      <circle cx="12" cy="12" r="3.4" /><circle cx="6" cy="6.5" r="2.2" /><circle cx="18.5" cy="7" r="2.4" /><circle cx="7" cy="18" r="2.4" /><circle cx="18" cy="17.5" r="2" />
+      <path d="M5.1 8.7L7.9 10.3L7.9 13.6L5.1 15.3L2.2 13.7L2.2 10.4zM18.9 8.7L21.8 10.3L21.8 13.6L18.9 15.3L16.1 13.7L16.1 10.4zM8.5 2.7L11.4 4.3L11.4 7.6L8.5 9.3L5.7 7.7L5.7 4.4zM15.5 2.7L18.3 4.3L18.3 7.6L15.5 9.3L12.6 7.7L12.6 4.4zM8.5 14.7L11.4 16.4L11.4 19.6L8.5 21.3L5.7 19.7L5.7 16.4zM15.5 14.7L18.3 16.4L18.3 19.6L15.5 21.3L12.6 19.7L12.6 16.4z" opacity=".5" />
+      <path d="M12.0 8.7L14.9 10.3L14.9 13.6L12.0 15.3L9.1 13.7L9.1 10.4z" />
     </svg>
-    Memória Web
+    MySwarm
   </span>
 )

@@ -2,12 +2,12 @@ import { SecureStorage } from '@aparajita/capacitor-secure-storage'
 import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
-import { createWebviewBrain } from '@shared-mind/services/webview'
+import { createWebviewBrain } from '@myswarm/services/webview'
 import { http } from './http.ts'
 
 const brain = createWebviewBrain({
   http,
-  author: 'Memória Web (mobile)',
+  author: 'MySwarm (mobile)',
   token: {
     get: async () => (await SecureStorage.get('github-token')) as string | null,
     set: token => SecureStorage.set('github-token', token),
@@ -29,4 +29,4 @@ window.brain = {
   }),
 }
 
-await import('@shared-mind/pages')
+await import('@myswarm/pages')

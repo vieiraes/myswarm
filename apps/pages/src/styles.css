@@ -163,7 +163,7 @@ kbd { font: inherit; font-size: 12px; color: var(--faint); margin-left: 6px; }
 }
 @media (min-width: 769px) and (max-width: 1099px) { .left, .right { width: 220px; } }
 
-/* Página de ajuda (só na web) */
+/* Help page (web only) */
 .help { height: 100%; overflow: auto; padding: 24px 20px 64px; }
 .help > div { max-width: 640px; margin-inline: auto; }
 .help h2 { margin: 32px 0 8px; font-size: 19px; }
@@ -180,7 +180,7 @@ kbd { font: inherit; font-size: 12px; color: var(--faint); margin-left: 6px; }
 .help dd { margin: 2px 0 0; }
 .connect a:not(.button) { color: var(--accent); }
 
-/* Botões de ação com o nome à vista: ao lado do ícone no computador, embaixo dele onde falta largura */
+/* Action buttons with a visible name: next to the icon on a computer, below it where width is short */
 .named { display: inline-flex; align-items: center; gap: 8px; width: auto; padding: 0 10px; font-size: 13px; white-space: nowrap; }
 .ribbon .named { width: 100%; }
 .app { grid-template-columns: 172px auto minmax(0, 1fr) auto; }

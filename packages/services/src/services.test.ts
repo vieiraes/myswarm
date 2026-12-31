@@ -56,7 +56,7 @@ test('existing files and other branches names are respected', async t => {
 test('edits travel between the app and the AI, with the map', async t => {
   const { server, connected } = await setup(t)
   const brain = await connected()
-  await brain.write('projects/Site.md', '## Pessoas\n- [[Ana]]\n')
+  await brain.write('projects/Site.md', '## People\n- [[Ana]]\n')
   await brain.write('people/Ana.md', '')
   assert.deepEqual(await brain.sync(), done)
   const ai = server.clone()
@@ -95,7 +95,7 @@ test('changes to different lines merge; the same line keeps both versions', asyn
   await a.sync()
   const result = await b.sync()
   assert.ok(result.ok && result.conflicts.length === 1)
-  assert.match(result.conflicts[0], /^notes\/N \(conflito \d{4}-\d\d-\d\d \d{6}\)\.md$/)
+  assert.match(result.conflicts[0], /^notes\/N \(conflict \d{4}-\d\d-\d\d \d{6}\)\.md$/)
   assert.equal(await textIn(b, 'notes/N.md'), 'de A\n')
   await a.sync()
   assert.equal(await textIn(a, result.conflicts[0]), 'de B\n')
@@ -203,7 +203,7 @@ test('history tells what each commit did, by the app and by the AI', async t => 
   ai.push()
   await brain.pull()
   const log = await brain.history()
-  assert.deepEqual(log.map(c => [c.author, c.message]), [['IA', 'IA'], ['Teste', 'Atualiza a'], ['Teste', 'Prepara o cérebro']])
+  assert.deepEqual(log.map(c => [c.author, c.message]), [['IA', 'IA'], ['Teste', 'Update a'], ['Teste', 'Set up the memory']])
   // The app notes the milliseconds of its commits. Git alone has only the seconds.
   assert.equal(log[0].date % 1000, 0)
   assert.ok(log.slice(1).some(c => c.date % 1000))
@@ -215,7 +215,7 @@ test('history tells what each commit did, by the app and by the AI', async t => 
 
   // A new device sees everything that happened before it.
   const seen = (await (await connected()).history()).map(c => c.message)
-  assert.deepEqual(seen, ['Atualiza o mapa', 'IA', 'Atualiza a', 'Prepara o cérebro'])
+  assert.deepEqual(seen, ['Update the map', 'IA', 'Update a', 'Set up the memory'])
 })
 
 test('mergeText', () => {
@@ -243,7 +243,7 @@ test('attachments get a .desc.md, whether added in the app or pushed by the AI',
   ai.push()
   assert.deepEqual(await brain.sync(), done)
   assert.match((await textIn(brain, 'notes/Dados.desc.md'))!, /source: Dados\.csv/)
-  assert.match((await textIn(brain, 'notes/Ruim.desc.md'))!, /Não foi possível converter/)
+  assert.match((await textIn(brain, 'notes/Ruim.desc.md'))!, /could not be converted/)
   const before = server.clone().git('rev-parse', 'HEAD')
   await brain.sync()
   assert.equal(server.clone().git('rev-parse', 'HEAD'), before)
@@ -289,7 +289,7 @@ test('note names are unique in the whole brain', async t => {
   const { connected } = await setup(t)
   const brain = await connected()
   await brain.write('people/Ana.md', '')
-  await assert.rejects(brain.write('inbox/ana.md', ''), /Já existe/)
+  await assert.rejects(brain.write('inbox/ana.md', ''), /already exists/)
 })
 
 test('a conflict is reported even when the push after it fails', async t => {
