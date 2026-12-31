@@ -15,7 +15,7 @@ async function setup(t: TestContext) {
   const device = (over: Partial<Platform> = {}) => {
     let saved: string | null = null
     const dir = join(server.root, `device${++devices}`)
-    return createBrain({ fs, http, dir, author: 'Teste', convert, token: { get: async () => saved, set: async v => { saved = v } }, ...over })
+    return createBrain({ fs, http, dir, author: 'Teste', convert, token: { get: async () => saved, set: async v => { saved = v }, clear: async () => { saved = null } }, ...over })
   }
   const connected = async (over?: Partial<Platform>) => {
     const brain = device(over)
@@ -32,7 +32,7 @@ test('an empty repository gets the default files, readable by plain git', async 
   const brain = await connected()
   assert.equal(await brain.repository(), server.url)
   const ai = server.clone()
-  for (const file of ['AGENTS.md', 'CLAUDE.md', 'index.md', 'graph/graph.json', 'graph/REPORT.md', 'people/.gitkeep', 'projects/.gitkeep', 'inbox/.gitkeep', 'notes/.gitkeep'])
+  for (const file of ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'index.md', 'graph/graph.json', 'graph/REPORT.md', 'people/.gitkeep', 'projects/.gitkeep', 'inbox/.gitkeep', 'notes/.gitkeep'])
     assert.ok(fs.existsSync(join(ai.cwd, file)), file)
   assert.deepEqual((await brain.load()).map(n => n.path), ['index.md'])
   ai.git('fsck', '--strict')
@@ -204,6 +204,9 @@ test('history tells what each commit did, by the app and by the AI', async t => 
   await brain.pull()
   const log = await brain.history()
   assert.deepEqual(log.map(c => [c.author, c.message]), [['IA', 'IA'], ['Teste', 'Atualiza a'], ['Teste', 'Prepara o cérebro']])
+  // The app notes the milliseconds of its commits. Git alone has only the seconds.
+  assert.equal(log[0].date % 1000, 0)
+  assert.ok(log.slice(1).some(c => c.date % 1000))
   assert.deepEqual(log[0].changes, [{ path: 'notes/a.md', kind: 'edited' }, { path: 'notes/b.md', kind: 'added' }])
   assert.deepEqual(log[1].changes, [{ path: 'notes/a.md', kind: 'added' }])
   assert.deepEqual(await brain.versions(log[0].id, 'notes/a.md'), { before: 'um\n', after: 'dois\n' })
@@ -319,4 +322,102 @@ test('a description written by hand is recognized and never replaced', async t =
   assert.equal(await textIn(brain, 'files/dados.desc.md'), 'resumo da IA')
   await brain.remove('files/foto.png')
   assert.equal(await textIn(brain, 'files/foto.desc.md'), undefined)
+})
+
+test('leaving erases the device and only the device', async t => {
+  const { server, device } = await setup(t)
+  const dir = join(server.root, 'saida')
+  let saved: string | null = null
+  const brain = device({ dir, token: { get: async () => saved, set: async v => { saved = v }, clear: async () => { saved = null } } })
+  await brain.connect(server.url, TOKEN)
+  assert.deepEqual(await brain.unsynced(), [])
+  await brain.write('notes/Enviada.md', 'vai')
+  await brain.sync()
+  assert.deepEqual(await brain.unsynced(), [])
+
+  await brain.write('notes/Enviada.md', 'mudou')
+  await brain.write('notes/Presa.md', 'fica')
+  assert.deepEqual(await brain.unsynced(), ['notes/Enviada.md', 'notes/Presa.md'])
+  // A pull commits the drafts without sending them: they are still only here.
+  await brain.pull()
+  assert.deepEqual(await brain.unsynced(), ['notes/Enviada.md', 'notes/Presa.md'])
+  await brain.remove('notes/Presa.md')
+  await brain.write('notes/Enviada.md', 'vai')
+  assert.deepEqual(await brain.unsynced(), [])
+  await brain.remove('notes/Enviada.md')
+  assert.deepEqual(await brain.unsynced(), ['notes/Enviada.md'])
+
+  await brain.disconnect()
+  assert.equal(saved, null)
+  assert.equal(fs.existsSync(dir), false)
+  assert.equal(await brain.repository(), null)
+  assert.deepEqual(await brain.load(), [])
+  assert.deepEqual(await brain.connect(server.url, TOKEN), done)
+  assert.equal(await textIn(brain, 'notes/Enviada.md'), 'vai')
+  assert.equal(await textIn(brain, 'notes/Presa.md'), undefined)
+})
+
+test('a loose note waits for the person, survives syncs and can be forgotten', async t => {
+  const { server, connected } = await setup(t)
+  const brain = await connected()
+  const onServer = (path: string) => fs.existsSync(join(server.clone().cwd, path))
+  await brain.write('inbox/Ideia.md', 'só minha', true)
+  await brain.write('notes/Comum.md', 'ver [[Ideia]]')
+  assert.deepEqual(await brain.sync(), done)
+  assert.equal(onServer('notes/Comum.md'), true)
+  assert.equal(onServer('inbox/Ideia.md'), false)
+  assert.deepEqual(await brain.loose(), ['inbox/Ideia.md'])
+  assert.deepEqual(await brain.unsynced(), ['inbox/Ideia.md'])
+
+  // Editing and renaming do not put it in the memory.
+  await brain.write('inbox/Ideia.md', 'mudei')
+  await brain.rename('inbox/Ideia.md', 'inbox/Plano.md')
+  await brain.sync()
+  assert.deepEqual(await brain.loose(), ['inbox/Plano.md'])
+  assert.equal(onServer('inbox/Plano.md'), false)
+  assert.equal(await textIn(brain, 'notes/Comum.md'), 'ver [[Plano]]')
+
+  assert.deepEqual(await brain.remember('inbox/Plano.md'), done)
+  assert.deepEqual(await brain.loose(), [])
+  assert.deepEqual(await brain.unsynced(), [])
+  assert.equal(fs.readFileSync(join(server.clone().cwd, 'inbox/Plano.md'), 'utf8'), 'mudei')
+
+  assert.deepEqual(await brain.forget('inbox/Plano.md'), done)
+  assert.equal(onServer('inbox/Plano.md'), false)
+  assert.equal(await textIn(brain, 'inbox/Plano.md'), 'mudei')
+  assert.deepEqual(await brain.loose(), ['inbox/Plano.md'])
+  await brain.remember('inbox/Plano.md')
+  assert.equal(onServer('inbox/Plano.md'), true)
+
+  await brain.write('inbox/Fora.md', 'x', true)
+  await brain.remove('inbox/Fora.md')
+  assert.equal(await textIn(brain, 'inbox/Fora.md'), undefined)
+})
+
+test('a loose note never overwrites one the AI made with the same name', async t => {
+  const { server, connected } = await setup(t)
+  const brain = await connected()
+  await brain.write('notes/Igual.md', 'minha', true)
+  const ai = server.clone()
+  fs.mkdirSync(join(ai.cwd, 'notes'), { recursive: true })
+  fs.writeFileSync(join(ai.cwd, 'notes/Igual.md'), 'da IA')
+  ai.push()
+  await brain.pull()
+  const result = await brain.remember('notes/Igual.md')
+  assert.ok(result.ok && result.conflicts.length === 1)
+  assert.equal(await textIn(brain, 'notes/Igual.md'), 'da IA')
+  assert.equal(await textIn(brain, result.conflicts[0]), 'minha')
+})
+
+test('without a connection a loose note stays loose, and a memory stays a memory', async t => {
+  let offline = false
+  const { connected } = await setup(t)
+  const brain = await connected({ http: { request: request => (offline ? Promise.reject(new Error('sem rede')) : http.request(request)) } })
+  await brain.write('notes/Guardada.md', 'a')
+  await brain.sync()
+  await brain.write('notes/Solta.md', 'b', true)
+  offline = true
+  const results = [await brain.remember('notes/Solta.md'), await brain.forget('notes/Guardada.md')]
+  for (const result of results) assert.equal(!result.ok && result.error, 'offline')
+  assert.deepEqual(await brain.loose(), ['notes/Solta.md'])
 })

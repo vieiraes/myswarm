@@ -1,7 +1,20 @@
 import { useEffect, useState } from 'react'
 import { diffLines } from 'diff'
 import type { Change, Commit } from '@shared-mind/model'
-import { isAttachment } from '@shared-mind/utils'
+import { folderOf, isAttachment, titleOf } from '@shared-mind/utils'
+import { FileText, GitCommit } from './icons.ts'
+
+const relative = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto', style: 'short' })
+function ago(date: Commit['date']) {
+  const minutes = Math.round((new Date(date).getTime() - Date.now()) / 60_000)
+  if (minutes > -1) return 'agora'
+  if (minutes > -60) return relative.format(minutes, 'minute')
+  if (minutes > -1440) return relative.format(Math.round(minutes / 60), 'hour')
+  return relative.format(Math.round(minutes / 1440), 'day')
+}
+
+/** Always with milliseconds. They are 000 in the commits of others, because Git keeps only the seconds. */
+const clock = (date: Commit['date']) => new Date(date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 })
 
 const kinds = { added: 'criado', edited: 'editado', removed: 'apagado' }
 
@@ -21,10 +34,25 @@ export function Home({ version, exists, onOpen }: { version: number; exists(path
   }
   useEffect(() => { load() }, [version])
 
+  // The last change of each note that still exists. The files the app keeps for itself are not notes to go back to.
+  const seen = new Set<string>()
+  const recent = (commits ?? []).flatMap(commit => commit.changes.map(change => ({ path: change.path, date: commit.date })))
+    .filter(({ path }) => path.endsWith('.md') && !/^(AGENTS|CLAUDE|GEMINI|index)\.md$|^graph\//.test(path) && exists(path) && !seen.has(path) && seen.add(path))
+    .slice(0, 8)
+
   let day = ''
   return (
-    <section aria-label="Histórico de alterações">
-      <h1>Histórico de alterações</h1>
+    <div className="dash">
+    <section className="box recent" aria-label="Lembranças recentes">
+      <header><h2 className="box-title">Lembranças recentes</h2></header>
+      {commits && recent.length === 0 && <p className="empty">Nenhuma lembrança ainda. Escreva um lembrete ou peça para uma IA anotar algo.</p>}
+      <ul>{recent.map(({ path, date }) => (
+        <li key={path}><button title={path} onClick={() => onOpen(path)}><FileText /><span>{titleOf(path)}</span><small>{folderOf(path)} · {ago(date)}, {clock(date)}</small></button></li>
+      ))}</ul>
+    </section>
+    <section className="box log" aria-label="Histórico de alterações">
+      <header><h1>Histórico de alterações</h1></header>
+      <div>
       {error && <p role="alert">Não foi possível ler o histórico: {error}</p>}
       {commits?.length === 0 && <p className="hint">Nada sincronizado ainda.</p>}
       {commits?.map(commit => {
@@ -34,16 +62,19 @@ export function Home({ version, exists, onOpen }: { version: number; exists(path
         return <div key={commit.id}>{heading}<Entry commit={commit} exists={exists} onOpen={onOpen} /></div>
       })}
       {more && <button onClick={() => load(commits!.at(-1)!.id)}>Mostrar mais antigos</button>}
+      </div>
     </section>
+    </div>
   )
 }
 
 function Entry({ commit, exists, onOpen }: { commit: Commit; exists(path: string): boolean; onOpen(path: string): void }) {
   const [open, setOpen] = useState(false)
   const { changes } = commit
-  const time = new Date(commit.date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  const time = clock(commit.date)
   return (
     <div className="commit">
+      <GitCommit />
       <button aria-expanded={open} onClick={() => setOpen(!open)}>
         <strong>{commit.message.split('\n')[0]}</strong>
         <small>{commit.author}, {time}, {changes.length ? `${changes.length} ${changes.length === 1 ? 'arquivo' : 'arquivos'}` : 'só o mapa foi refeito'}</small>

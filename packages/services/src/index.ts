@@ -14,7 +14,7 @@ export interface Platform {
   author: string
   /** Turns a document into Markdown. */
   convert(bytes: Uint8Array, extension: string): Promise<string>
-  token: { get(): Promise<string | null>; set(token: string): Promise<void> }
+  token: { get(): Promise<string | null>; set(token: string): Promise<void>; clear(): Promise<void> }
 }
 
 interface Entry {
@@ -22,8 +22,16 @@ interface Entry {
   mode: string
 }
 type Files = Map<string, Entry>
-/** Text of a note, null when deleted, or the git object of an attachment. */
-type Drafts = Record<string, string | null | { oid: string }>
+/** A note the person did not put in the memory. `forget` while the repository still has to lose it. */
+interface Loose {
+  text: string
+  forget?: boolean
+}
+/** Text of a note, null when deleted, a loose note, or the git object of an attachment. */
+type Drafts = Record<string, string | null | Loose | { oid: string }>
+const isLoose = (draft: Drafts[string] | undefined): draft is Loose => typeof draft === 'object' && draft !== null && 'text' in draft
+/** What the draft says, for the drafts of notes. */
+const draftText = (draft: Drafts[string] | undefined) => (typeof draft === 'string' ? draft : isLoose(draft) ? draft.text : undefined)
 
 class BrainError extends Error {
   readonly kind: SyncError
@@ -38,12 +46,15 @@ class BrainError extends Error {
  * thousands of small files are slow on a phone, and names from the AI may not be valid on this system.
  * shortcut: loose objects are never packed, add a re-clone if a brain gets slow after years of edits.
  */
+/** Git keeps the date of a commit in whole seconds. The exact time goes in the last line of the message. */
+const exact = /\n+Hora-Exata: (\S+)\s*$/
+
 export function createBrain({ fs, http, dir, author, token, convert }: Platform): BrainApi {
-  const io = fs.promises as typeof fs.promises & { rename(from: string, to: string): Promise<void> }
+  const io = fs.promises as typeof fs.promises & { rename(from: string, to: string): Promise<void>; rm(path: string, options: { recursive: true; force: true }): Promise<void> }
   const gitdir = `${dir}/git`
   const draftsFile = `${dir}/drafts.json`
   const remote = 'origin'
-  const cache = {}
+  const cache: Record<PropertyKey, unknown> = {}
   const repo = { fs, gitdir, cache }
   const texts = new Map<string, string>()
   /** Commits this app made since the last push, still free to be replaced. */
@@ -121,10 +132,11 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
   async function commit(files: Files, message: string, parent: string[]) {
     const tree = await writeTree(files)
     if (parent.length === 1 && (await git.readCommit({ ...repo, oid: parent[0] })).commit.tree === tree) return
+    const now = new Date()
     unpushed.add(await git.commit({
-      ...repo, message, tree, parent,
+      ...repo, message: `${message.replace(exact, '')}\n\nHora-Exata: ${now.toISOString()}`, tree, parent,
       ref: `refs/heads/${await branch()}`,
-      author: { name: author, email: 'shared-mind@localhost' },
+      author: { name: author, email: 'shared-mind@localhost', timestamp: Math.floor(now.getTime() / 1000) },
     }))
   }
 
@@ -158,7 +170,10 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
   async function load(): Promise<Note[]> {
     const drafts = await readDrafts()
     const saved = (await notesIn(await filesOf(await head()))).filter(note => !(note.path in drafts))
-    const edited = Object.entries(drafts).flatMap(([path, text]) => (typeof text === 'string' ? [{ path, text }] : []))
+    const edited = Object.entries(drafts).flatMap(([path, draft]) => {
+      const text = draftText(draft)
+      return text === undefined ? [] : [{ path, text }]
+    })
     return [...saved, ...edited].sort((a, b) => byText(a.path, b.path))
   }
 
@@ -167,7 +182,7 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
     const files = await filesOf(await head())
     for (const [path, draft] of Object.entries(await readDrafts())) {
       if (draft === null) files.delete(path)
-      else files.set(path, { oid: typeof draft === 'string' ? '' : draft.oid, mode: '100644' })
+      else files.set(path, { oid: typeof draft === 'object' && 'oid' in draft ? draft.oid : '', mode: '100644' })
     }
     return files
   }
@@ -195,18 +210,19 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
 
   async function commitDrafts() {
     const drafts = await readDrafts()
-    const paths = Object.keys(drafts)
+    const kept = Object.fromEntries(Object.entries(drafts).flatMap(([path, draft]) => (isLoose(draft) ? [[path, { text: draft.text }]] : [])))
+    const paths = Object.keys(drafts).filter(path => { const draft = drafts[path]; return !isLoose(draft) || draft.forget })
     if (!paths.length) return
     const parent = await head()
     const files = await filesOf(parent)
     for (const path of paths) {
       const text = drafts[path]
-      if (text === null) files.delete(path)
+      if (text === null || isLoose(text)) files.delete(path)
       else files.set(path, typeof text === 'string' ? await entryOf(text) : { oid: text.oid, mode: '100644' })
     }
     const message = paths.length === 1 ? `Atualiza ${titleOf(paths[0])}` : `Atualiza ${paths.length} notas`
     await commit(files, message, parent ? [parent] : [])
-    await writeDrafts({})
+    await writeDrafts(kept)
   }
 
   /** Brings the remote branch in. Returns the copies made for conflicting notes. */
@@ -324,6 +340,7 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
         const url = cleanUrl(address)
         const current = connected && (await config(`remote.${remote}.url`))
         if (current && current !== url) throw new BrainError('other-repo', `Este aparelho já usa ${current}`)
+        if (await isPublic(http, url)) throw new BrainError('public', 'O repositório é público')
         await token.set(newToken.trim())
         const refs = await git.listServerRefs({ ...network, url, prefix: 'HEAD', symrefs: true })
         if (!current) {
@@ -346,10 +363,51 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
 
     load: () => exclusive(load),
 
-    write: (path, text) => exclusive(async () => {
+    write: (path, text, loose = false) => exclusive(async () => {
       const notes = await load()
-      if (!notes.some(note => note.path === path)) checkNew(path, notes)
-      await writeDrafts({ ...(await readDrafts()), [path]: text })
+      const isNew = !notes.some(note => note.path === path)
+      if (isNew) checkNew(path, notes)
+      const drafts = await readDrafts()
+      const draft = drafts[path]
+      await writeDrafts({ ...drafts, [path]: isLoose(draft) ? { ...draft, text } : isNew && loose ? { text } : text })
+    }),
+
+    loose: () => exclusive(async () => Object.entries(await readDrafts()).flatMap(([path, draft]) => (isLoose(draft) ? [path] : []))),
+
+    remember: path => exclusive(async () => {
+      try {
+        // Asked before anything changes, so that without a connection the note is still loose.
+        await fetch()
+        const drafts = await readDrafts()
+        const draft = drafts[path]
+        if (isLoose(draft)) {
+          const files = await filesOf(await head())
+          let target = path
+          // Someone made a note with this name after the loose one: keep both. A note being forgotten is its own.
+          if (files.has(path) && !draft.forget) {
+            target = conflictPath(path, other => files.has(other) || other in drafts)
+            unreported.push(target)
+          }
+          delete drafts[path]
+          await writeDrafts({ ...drafts, [target]: draft.text })
+        }
+      } catch (error) {
+        return failure(error)
+      }
+      return run(true)
+    }),
+
+    forget: path => exclusive(async () => {
+      try {
+        await fetch()
+        const note = (await load()).find(note => note.path === path)
+        if (!note) throw new Error(`Nota não encontrada: ${path}`)
+        const drafts = await readDrafts()
+        if (!isLoose(drafts[path])) await writeDrafts({ ...drafts, [path]: { text: note.text, forget: true } })
+      } catch (error) {
+        return failure(error)
+      }
+      return run(true)
     }),
 
     rename: (from, to) => exclusive(async () => {
@@ -357,19 +415,27 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
       if (!notes.some(note => note.path === from)) throw new Error(`Nota não encontrada: ${from}`)
       if (from === to) return
       checkNew(to, notes, from)
-      const drafts: Drafts = { ...(await readDrafts()), [from]: null }
+      const drafts: Drafts = await readDrafts()
+      const moved = drafts[from]
+      // A loose note is in no commit: there is nothing to delete, unless it is still being forgotten.
+      if (isLoose(moved) && !moved.forget) delete drafts[from]
+      else drafts[from] = null
       const paths = notes.map(note => note.path)
       for (const note of notes) {
         const text = renameLinks(note.text, from, to, paths)
-        if (note.path === from) drafts[to] = text
-        else if (text !== note.text) drafts[note.path] = text
+        const other = drafts[note.path]
+        if (note.path === from) drafts[to] = isLoose(moved) ? { text } : text
+        else if (text !== note.text) drafts[note.path] = isLoose(other) ? { ...other, text } : text
       }
       await writeDrafts(drafts)
     }),
 
     remove: path => exclusive(async () => {
       if (!(await present()).has(path) || !(isNote(path) || isAttachment(path))) return
-      const drafts: Drafts = { ...(await readDrafts()), [path]: null }
+      const drafts: Drafts = await readDrafts()
+      const old = drafts[path]
+      if (isLoose(old) && !old.forget) delete drafts[path]
+      else drafts[path] = null
       if (isAttachment(path)) {
         const notes = new Map((await load()).map(note => [note.path, note.text]))
         const description = descriptionOf(path, at => notes.get(at))
@@ -417,8 +483,11 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
           const [a, b] = [old.get(path)?.oid, now.get(path)?.oid]
           if (a !== b && !path.startsWith('graph/')) changes.push({ path, kind: !a ? 'added' : !b ? 'removed' : 'edited' })
         }
+        const seconds = commit.author.timestamp * 1000
+        const noted = Date.parse(exact.exec(commit.message)?.[1] ?? '')
         return {
-          id: oid, message: commit.message.trim(), author: commit.author.name, date: commit.author.timestamp * 1000,
+          id: oid, message: commit.message.replace(exact, '').trim(), author: commit.author.name,
+          date: Math.floor(noted / 1000) * 1000 === seconds ? noted : seconds,
           changes: changes.sort((a, b) => byText(a.path, b.path)),
         }
       }))
@@ -433,8 +502,42 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
       return { before: await at(commit.parent[0]), after: await at(oid) }
     }),
 
+    unsynced: () => exclusive(async () => {
+      const [here, there] = [await present(), await filesOf(await oidOf(`refs/remotes/${remote}/${await branch()}`))]
+      const drafts = await readDrafts()
+      const changed: string[] = []
+      for (const path of new Set([...here.keys(), ...there.keys()])) {
+        if (path.startsWith('graph/')) continue
+        const [mine, theirs, draft] = [here.get(path), there.get(path), drafts[path]]
+        // A draft has no object yet, so its text is what tells an edit that was undone.
+        const same = draftText(draft) !== undefined ? !!theirs && (await textOf(theirs.oid)) === draftText(draft) : mine?.oid === theirs?.oid
+        if (!same) changed.push(path)
+      }
+      return changed.sort(byText)
+    }),
+
+    disconnect: () => exclusive(async () => {
+      await token.clear()
+      // Drafts first: left behind by a failure, they would enter the next repository.
+      for (const path of [draftsFile, `${draftsFile}.new`, dir]) await io.rm(path, { recursive: true, force: true })
+      for (const key of Reflect.ownKeys(cache)) delete cache[key]
+      texts.clear()
+      unpushed.clear()
+      unreported.length = 0
+    }),
+
     pull: () => exclusive(() => run(false)),
     sync: () => exclusive(() => run(true)),
+  }
+}
+
+/** GitHub lists the branches of a public repository to anyone, and answers 401 for a private one. */
+async function isPublic(http: Platform['http'], url: string) {
+  try {
+    const answer = await http.request({ url: `${url}/info/refs?service=git-upload-pack`, method: 'GET', headers: {} })
+    return answer.statusCode === 200
+  } catch {
+    return false // The connection that follows explains a network failure better.
   }
 }
 

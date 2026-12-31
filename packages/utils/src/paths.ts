@@ -6,7 +6,7 @@ export const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
 /** Notes the person sees: every .md except the AI instructions and the generated map. */
 export const isNote = (path: string) =>
-  /\.md$/i.test(path) && !path.startsWith('graph/') && path !== 'AGENTS.md' && path !== 'CLAUDE.md'
+  /\.md$/i.test(path) && !path.startsWith('graph/') && path !== 'AGENTS.md' && path !== 'CLAUDE.md' && path !== 'GEMINI.md'
 
 /** Trust boundary: false for anything that could leave the vault or reach .git. */
 export const isSafePath = (path: string) =>

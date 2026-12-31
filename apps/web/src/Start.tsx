@@ -5,11 +5,12 @@ import { createWebviewBrain, fetchHttp } from '@shared-mind/services/webview'
 const TOKEN = 'shared-mind-token'
 
 window.brain = createWebviewBrain({
-  author: 'Shared Mind Web',
+  author: 'Memória Web (web)',
   http: fetchHttp(url => url.replace(/^https:\/\/github\.com\//, '/git/')),
   token: {
     get: async () => localStorage.getItem(TOKEN),
     set: async token => localStorage.setItem(TOKEN, token),
+    clear: async () => localStorage.removeItem(TOKEN),
   },
 })
 
@@ -30,11 +31,11 @@ export function Start() {
     only.then(setMine)
   }, [])
   if (mine === undefined) return null
-  if (mine) return <App />
+  if (mine) return <App help="/ajuda" />
   return (
     <main className="connect">
       <div>
-        <h1>Shared Mind</h1>
+        <h1>Memória Web</h1>
         <p>O app já está aberto em outra aba.</p>
         <button className="primary" onClick={() => location.reload()}>Tentar de novo</button>
       </div>

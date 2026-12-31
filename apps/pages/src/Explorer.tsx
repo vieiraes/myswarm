@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, FilePlus } from 'lucide-react'
+import { ChevronDown, ChevronRight, FilePlus, FileText, Folder } from './icons.ts'
 import { byText, titleOf } from '@shared-mind/utils'
 
 interface Props {
@@ -33,9 +33,9 @@ export function Explorer({ paths, current, onOpen, onCreate }: Props) {
                   else next.delete(path)
                   setClosed(next)
                 }}>
-                  {open ? <ChevronDown /> : <ChevronRight />}<span>{folder}</span>
+                  {open ? <ChevronDown /> : <ChevronRight />}<Folder /><span>{folder}</span>
                 </button>
-                {path !== 'files' && <button className="icon add" aria-label={`Nova nota em ${path}`} onClick={() => onCreate(path)}><FilePlus /></button>}
+                {path !== 'files' && <button className="icon add" aria-label={`Novo lembrete em ${path}`} onClick={() => onCreate(path)}><FilePlus /></button>}
               </div>
               {open && level(`${path}/`, depth + 1)}
             </li>
@@ -45,7 +45,7 @@ export function Explorer({ paths, current, onOpen, onCreate }: Props) {
           <li key={name}>
             <button className="row file" style={{ paddingLeft: 26 + depth * 16 }} aria-current={prefix + name === current ? 'page' : undefined}
               title={prefix + name} onClick={() => onOpen(prefix + name)}>
-              <span>{titleOf(name)}</span>
+              <FileText /><span>{titleOf(name)}</span>
               {!name.endsWith('.md') && <small>{name.slice(name.lastIndexOf('.') + 1)}</small>}
             </button>
           </li>
@@ -53,5 +53,5 @@ export function Explorer({ paths, current, onOpen, onCreate }: Props) {
       </ul>
     )
   }
-  return <nav className="explorer" aria-label="Arquivos">{level('', 0)}</nav>
+  return <nav className="explorer" aria-label="Memória">{level('', 0)}</nav>
 }

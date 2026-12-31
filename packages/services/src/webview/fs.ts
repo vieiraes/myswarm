@@ -55,6 +55,11 @@ const promises = {
     await stat(path)
     await Filesystem.rmdir(at(path))
   },
+  async rm(path: string) {
+    const info = await stat(path).catch(() => null)
+    if (info?.isDirectory()) await Filesystem.rmdir({ ...at(path), recursive: true })
+    else if (info) await Filesystem.deleteFile(at(path))
+  },
   async rename(from: string, to: string) {
     await stat(from)
     if (await stat(to).catch(() => null)) await Filesystem.deleteFile(at(to))

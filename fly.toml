@@ -1,0 +1,18 @@
+# Mesmo modelo do Virtual Office: a menor máquina, uma só, que dorme sem acesso.
+# Sem volume: o site não guarda nada, só repassa o Git ao GitHub.
+app = "memoria-web"
+primary_region = "gru"
+
+# Rede de segurança contra picos de memória na máquina de 256 MB
+swap_size_mb = 256
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

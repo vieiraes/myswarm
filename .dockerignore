@@ -1,0 +1,12 @@
+**/node_modules
+**/.next
+**/dist
+**/release
+.git
+.github
+.env*
+docs
+tests
+test-results
+playwright-report
+apps/mobile/android

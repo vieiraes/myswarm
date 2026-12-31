@@ -8,7 +8,7 @@ import { join } from 'node:path'
 
 export const TOKEN = 'test-token'
 
-export async function startGitServer() {
+export async function startGitServer({ open = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'shared-mind-'))
   const git = (cwd: string, ...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=IA', '-c', 'user.email=ia@localhost', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
@@ -21,7 +21,7 @@ export async function startGitServer() {
     if (req.method === 'OPTIONS') return void res.writeHead(204).end()
     const url = new URL(req.url!, 'http://localhost')
     const password = Buffer.from(req.headers.authorization?.split(' ')[1] ?? '', 'base64').toString().split(':')[1]
-    if (password !== TOKEN) return void res.writeHead(401, { 'WWW-Authenticate': 'Basic' }).end()
+    if (password !== TOKEN && !(open && !req.headers.authorization)) return void res.writeHead(401, { 'WWW-Authenticate': 'Basic' }).end()
     const cgi = spawn('git', ['http-backend'], {
       env: {
         ...process.env, GIT_PROJECT_ROOT: root, GIT_HTTP_EXPORT_ALL: '1', PATH_INFO: url.pathname, QUERY_STRING: url.search.slice(1),

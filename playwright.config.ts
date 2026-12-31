@@ -8,7 +8,7 @@ export default defineConfig({
   fullyParallel: true,
   workers: 2,
   reporter: 'list',
-  use: { baseURL: 'http://127.0.0.1:4173', locale: 'pt-BR', colorScheme: 'dark', trace: 'retain-on-failure' },
+  use: { baseURL: 'http://127.0.0.1:4173', locale: 'pt-BR', colorScheme: 'dark', trace: 'retain-on-failure', contextOptions: { reducedMotion: 'reduce' } },
   webServer: [{ command: 'npx vite preview --host 127.0.0.1 --port 4173 --strictPort', cwd: 'apps/mobile', url: 'http://127.0.0.1:4173', reuseExistingServer: false }, {
     command: 'npx next build && npx next start -H 127.0.0.1 -p 4174', cwd: 'apps/web', url: 'http://127.0.0.1:4174', timeout: 120_000,
     env: { SHARED_MIND_E2E: '1' }, reuseExistingServer: false,

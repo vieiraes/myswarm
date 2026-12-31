@@ -7,10 +7,11 @@ import { http } from './http.ts'
 
 const brain = createWebviewBrain({
   http,
-  author: 'Shared Mind Mobile',
+  author: 'Memória Web (mobile)',
   token: {
     get: async () => (await SecureStorage.get('github-token')) as string | null,
     set: token => SecureStorage.set('github-token', token),
+    clear: async () => { await SecureStorage.remove('github-token') },
   },
 })
 

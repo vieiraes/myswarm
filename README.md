@@ -1,11 +1,15 @@
-# Shared Mind
+# Memória Web
+
+> A memória dos seus agentes de IA, num lugar só.
+
+Baseado no [Shared Mind](https://github.com/josedinizdev/shared-mind), de josedinizdev, sob a licença Apache 2.0 (veja [LICENSE](LICENSE)). Mudanças em relação ao original: nome, visual, tela de conexão em passos, página de ajuda, recusa de repositório público, limpeza de notas vazias, instruções para o Gemini e publicação no Fly.io.
 
 Um cérebro em Markdown compartilhado entre você e suas IAs. O app, para web, desktop e Android, edita as notas e as sincroniza com um repositório do GitHub. A IA trabalha direto nesse repositório, guiada pelo `AGENTS.md` que o app cria.
 
 ## Começar
 
 1. Crie no GitHub um repositório vazio e privado para as notas, separado deste.
-2. Crie o token por [este link](https://github.com/settings/personal-access-tokens/new?name=Shared+Mind&description=Notas+do+Shared+Mind&expires_in=365&contents=write), que já preenche nome, validade de 365 dias e permissão:
+2. Crie o token por [este link](https://github.com/settings/personal-access-tokens/new?name=Memoria+Web&description=Notas+do+Memoria+Web&expires_in=365&contents=write), que já preenche nome, validade de 365 dias e permissão:
    - Em **Repository access**, marque **Only select repositories** e escolha só o repositório das notas.
    - Em **Permissions**, confira **Contents: Read and write**.
    - Clique em **Generate token** e copie o código `github_pat_…`. Ele só aparece uma vez.

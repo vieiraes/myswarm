@@ -11,7 +11,7 @@
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2"
   },
-  "productName": "Shared Mind",
+  "productName": "Memória Web",
   "description": "Notas em Markdown, compartilhadas com a sua IA pelo GitHub",
   "author": "José Diniz",
   "main": "dist/main.js",

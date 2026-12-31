@@ -26,12 +26,16 @@ function tokenStore(): Platform['token'] {
       fs.mkdirSync(dir, { recursive: true })
       fs.writeFileSync(file, safeStorage.encryptString(token), { mode: 0o600 })
     },
+    async clear() {
+      current = null
+      fs.rmSync(file, { force: true })
+    },
   }
 }
 
 const brain = createBrain({
   fs, http, dir,
-  author: 'Shared Mind Desktop',
+  author: 'Memória Web (desktop)',
   token: tokenStore(),
   // Loaded on first use: the converters are heavy and most sessions never need them.
   convert: async (...args) => (await import('@shared-mind/services/convert')).convert(...args),

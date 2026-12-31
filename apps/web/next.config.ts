@@ -9,6 +9,8 @@ const dev = process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''
 
 export default {
   poweredByHeader: false,
+  // The Docker image carries only what the server uses.
+  ...(process.env.STANDALONE && { output: 'standalone' as const, outputFileTracingRoot: new URL('../..', import.meta.url).pathname }),
   agentRules: false,
   experimental: { agentUpgrade: false },
   // `next dev` opened through a Codespace.

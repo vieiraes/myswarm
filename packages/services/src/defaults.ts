@@ -1,14 +1,14 @@
 import type { Note } from '@shared-mind/model'
 
-const agents = `# Shared Mind: instruções para IA
+const agents = `# Memória Web: instruções para IA
 
-Este repositório é um cérebro compartilhado entre uma pessoa e suas IAs. Tudo é Markdown, ligado por \`[[links]]\`. A pessoa usa o app Shared Mind; você edita os arquivos direto pelo Git.
+Este repositório é um cérebro compartilhado entre uma pessoa e suas IAs. Tudo é Markdown, ligado por \`[[links]]\`. A pessoa usa o app Memória Web; você edita os arquivos direto pelo Git.
 
 ## Por onde começar
 
-1. Leia \`index.md\`, o ponto de entrada.
-2. Leia \`graph/REPORT.md\` para ver as notas centrais, os grupos, os links quebrados e as ligações sugeridas.
-3. Consulte \`graph/graph.json\` para achar as notas ligadas a um assunto. \`EXTRACTED\` é um link escrito; \`INFERRED\` é só uma citação do nome.
+1. Leia \`index.md\`, o ponto de entrada, e abra só as notas do assunto em que vai trabalhar.
+2. Se o índice não bastar, busque pelo assunto nos arquivos.
+3. Com muitas notas, \`graph/REPORT.md\` mostra as centrais e os links quebrados, e \`graph/graph.json\` mostra as ligações. Só o app atualiza a pasta \`graph/\`: ela pode não ter o que outra IA acabou de gravar. \`EXTRACTED\` é um link escrito; \`INFERRED\` é só uma citação do nome.
 
 ## Pastas
 
@@ -72,7 +72,9 @@ Mapa do cérebro. Ligue aqui as notas mais importantes.
 /** Files that let an AI work in the repository without the app. */
 export const defaultFiles: Note[] = [
   { path: 'AGENTS.md', text: agents },
+  // Copilot and most others read AGENTS.md itself. These two only point to it.
   { path: 'CLAUDE.md', text: '@AGENTS.md\n' },
+  { path: 'GEMINI.md', text: '@./AGENTS.md\n' },
   { path: 'index.md', text: index },
   ...['inbox', 'people', 'projects', 'notes', 'files'].map(folder => ({ path: `${folder}/.gitkeep`, text: '' })),
 ]

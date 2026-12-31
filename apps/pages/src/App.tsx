@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Command, FilePlus, Files, GitFork, House, Menu, PanelLeft, PanelRight, Paperclip, RefreshCw, Search, Trash2, X } from 'lucide-react'
+import { Brand } from './Brand.tsx'
+import { LinkBox } from './LinkBox.tsx'
+import { Core, Forget } from './Core.tsx'
+import { Kind, kindOf, type KindFolder } from './Kind.tsx'
+import { Leave } from './Leave.tsx'
+import { Command, FilePlus, Files, GitFork, House, LogOut, Menu, PanelLeft, PanelRight, Paperclip, RefreshCw, Repo, Search, Trash2, X } from './icons.ts'
 import type { Note, SyncResult } from '@shared-mind/model'
 import { buildMap, descriptionOf, folderOf, isNote, isValidName, linkResolver, maskCode, titleOf } from '@shared-mind/utils'
 import { Attachment } from './Attachment.tsx'
@@ -11,6 +16,7 @@ import { Home } from './Home.tsx'
 import { Palette, type Choice } from './Palette.tsx'
 
 const GRAPH = 'graph:'
+const isLeftover = (note: Note) => /(^|\/)Sem título( \d+)?\.md$/.test(note.path) && !note.text.trim()
 const small = () => matchMedia('(max-width: 768px)').matches
 /** A typed name becomes one file: a slash in it would silently make a folder. */
 function pathOf(folder: string, name: string) {
@@ -19,14 +25,25 @@ function pathOf(folder: string, name: string) {
 }
 const messageOf = (error: unknown) => (error as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 
-export function App() {
+/** `help` is the address of the help page, where there is one. */
+export function App({ help }: { help?: string }) {
+  const [linking, setLinking] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  /** Notes only on this device, by choice, and memories changed here that GitHub does not have yet. */
+  const [loose, setLoose] = useState<string[]>([])
+  const [unsent, setUnsent] = useState<string[]>([])
+  const [forgetting, setForgetting] = useState<string>()
+  const [fading, setFading] = useState<string>()
+  /** The rename in course, and where the last one took the note. */
+  const moving = useRef<Promise<unknown>>(undefined)
+  const settled = useRef<{ from: string; to: string }>(undefined)
   const [url, setUrl] = useState<string | null>()
   const [asking, setAsking] = useState(false)
   const [notes, setNotes] = useState<Note[]>([])
   const [files, setFiles] = useState<string[]>([])
   const [tabs, setTabs] = useState<string[]>([])
   const [active, setActive] = useState<string>()
-  const [left, setLeft] = useState<'files' | 'search' | null>(small() ? null : 'files')
+  const [left, setLeft] = useState<'files' | 'search' | null>(null)
   const [right, setRight] = useState(() => matchMedia('(min-width: 1100px)').matches)
   const [palette, setPalette] = useState<'notes' | 'commands'>()
   const [busy, setBusy] = useState(false)
@@ -38,6 +55,8 @@ export function App() {
   const [fresh, setFresh] = useState<string>()
   const pending = useRef(new Map<string, string>())
   const timer = useRef(0)
+  const creating = useRef(false)
+  const [created, setCreated] = useState(0)
   const picker = useRef<HTMLInputElement>(null)
 
   const paths = useMemo(() => [...notes.map(n => n.path), ...files], [notes, files])
@@ -47,10 +66,16 @@ export function App() {
   const shown = useRef(notes)
   shown.current = notes
   const map = useMemo(() => buildMap(mapped, files), [mapped, files])
+  const cited = useMemo(() => map.edges.filter(e => e.type === 'EXTRACTED'), [map])
+  const current = useRef(active)
+  current.current = active
   const note = notes.find(n => n.path === active)
 
   async function reload() {
     const [nextNotes, nextFiles] = [await window.brain.load(), await window.brain.files()]
+    const [nextLoose, waiting] = [await window.brain.loose(), await window.brain.unsynced()]
+    setLoose(nextLoose)
+    setUnsent([...new Set([...waiting, ...pending.current.keys()])].filter(path => !nextLoose.includes(path)))
     const known = new Set([...nextNotes.map(n => n.path), ...nextFiles, GRAPH])
     // What is being typed is newer than the disk.
     const current = nextNotes.map(note => ({ ...note, text: pending.current.get(note.path) ?? note.text }))
@@ -84,6 +109,7 @@ export function App() {
 
   function edit(path: string, text: string) {
     pending.current.set(path, text)
+    if (!loose.includes(path)) setUnsent(unsent => (unsent.includes(path) ? unsent : [...unsent, path]))
     setNotes(notes => notes.map(n => (n.path === path ? { path, text } : n)))
     clearTimeout(timer.current)
     timer.current = window.setTimeout(() => attempt(async () => {}), 500)
@@ -91,7 +117,7 @@ export function App() {
 
   function finished(result: SyncResult) {
     if (result.ok) {
-      setStatus(`Sincronizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`)
+      setStatus(`Sincronizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 })}`)
       if (result.conflicts.length) setNotice(`Houve conflito. Sua versão foi guardada em: ${result.conflicts.map(titleOf).join(', ')}`)
     } else {
       setStatus(result.error === 'offline' ? 'Sem conexão' : 'Não sincronizado')
@@ -113,6 +139,67 @@ export function App() {
     setBusy(false)
   }
 
+  /** Puts a note in the memory, or takes it out. True once GitHub confirmed. */
+  async function connect(path: string, how: 'remember' | 'forget') {
+    if (busy) return false
+    setBusy(true)
+    if (how === 'forget') setFading(path)
+    setStatus(how === 'remember' ? 'Enviando ao GitHub…' : 'Esquecendo…')
+    let done = false
+    await attempt(async () => {
+      const result = await window.brain[how](path)
+      finished(result)
+      done = result.ok
+      if (done) setStatus(how === 'remember' ? 'Lembrado. As suas IAs já podem ler.' : 'Esquecido. O histórico do GitHub ainda guarda a versão antiga.')
+      await reload()
+      setRevision(revision => revision + 1)
+    })
+    setFading(undefined)
+    setBusy(false)
+    return done
+  }
+
+  /** Erases this device's copy and goes back to the connection. Returns the reason when it stays. */
+  async function leave(syncFirst: boolean) {
+    setBusy(true)
+    try {
+      if (syncFirst) {
+        await flush()
+        // Leaving erases the loose ones too, so keeping everything means remembering them first.
+        let result = await window.brain.sync()
+        for (const path of await window.brain.loose()) if (result.ok && !result.conflicts.length) result = await window.brain.remember(path)
+        if (!result.ok || result.conflicts.length) {
+          await reload()
+          setRevision(revision => revision + 1)
+          return result.ok
+            ? `Tudo foi sincronizado, mas houve conflito. Sua versão foi guardada em: ${result.conflicts.map(titleOf).join(', ')}. Confira antes de sair.`
+            : `Nada foi apagado. ${explain(result)}`
+        }
+      }
+      clearTimeout(timer.current)
+      pending.current.clear()
+      await window.brain.disconnect()
+      setLeaving(false)
+      setLinking(false)
+      setActive(undefined)
+      setTabs([])
+      setNotes([])
+      setMapped([])
+      setFiles([])
+      setQuery('')
+      setStatus('')
+      setNotice('')
+      setLeft(null)
+      setLoose([])
+      setUnsent([])
+      setUrl(null)
+    } catch (error) {
+      return messageOf(error)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   function show(tab?: string) {
     if (tab) setTabs(tabs => (tabs.includes(tab) ? tabs : [...tabs, tab]))
     setActive(tab)
@@ -122,13 +209,32 @@ export function App() {
     }
   }
 
-  const create = (path: string) => attempt(async () => {
-    // Asks the disk, not the screen: writing over a note that is not on screen yet would erase it.
-    const existing = linkResolver((await window.brain.load()).map(n => n.path))(titleOf(path))
-    if (!existing) await window.brain.write(path, '')
-    await reload()
-    show(existing ?? path)
-  })
+  async function create(path: string) {
+    creating.current = true
+    await attempt(async () => {
+      // Asks the disk, not the screen: writing over a note that is not on screen yet would erase it.
+      const existing = linkResolver((await window.brain.load()).map(n => n.path))(titleOf(path))
+      if (!existing) await window.brain.write(path, '', true)
+      await reload()
+      show(existing ?? path)
+    })
+    creating.current = false
+    setCreated(created => created + 1)
+  }
+
+  // A note nobody named and nobody wrote in is a leftover of "Nova nota": it goes away once the person leaves it.
+  // An empty note with a name, or one that another note links to, stays: the name already says something.
+  useEffect(() => {
+    if (busy || !url || creating.current) return
+    const leftovers = notes.filter(n => n.path !== active && isLeftover(n) && !map.edges.some(e => e.to === n.path && e.type === 'EXTRACTED')).map(n => n.path)
+    if (!leftovers.length) return
+    attempt(async () => {
+      // The disk decides, not the screen: something may have been written there meanwhile.
+      const saved = (await window.brain.load()).filter(isLeftover).map(n => n.path)
+      for (const path of leftovers) if (!creating.current && path !== current.current && !pending.current.has(path) && saved.includes(path)) await window.brain.remove(path)
+      await reload()
+    })
+  }, [notes, active, busy, url, created])
 
   function createIn(folder: string) {
     let path = `${folder}/Sem título.md`
@@ -149,19 +255,32 @@ export function App() {
     if (active === tab) setActive(rest[Math.min(tabs.indexOf(tab), rest.length - 1)])
   }
 
-  const rename = (from: string, name: string) => attempt(async () => {
-    const to = pathOf(folderOf(from), name)
+  const move = (from: string, to: string) => attempt(async () => {
     // Locked, or a letter typed meanwhile would be saved under the old name.
     setBusy(true)
     try {
       await window.brain.rename(from, to)
       setTabs(tabs => tabs.map(t => (t === from ? to : t)))
       setActive(active => (active === from ? to : active))
+      settled.current = { from, to }
       await reload()
     } finally {
       setBusy(false)
     }
   })
+  const rename = (from: string, name: string) => { moving.current = attempt(async () => { await move(from, pathOf(folderOf(from), name)) }) }
+
+  /** The answer to "Isso é sobre": the folder where the reminder will be remembered. */
+  async function choose(path: string, folder: KindFolder) {
+    // A title still being typed is kept first.
+    settled.current = undefined
+    if (document.activeElement instanceof HTMLInputElement && document.activeElement.classList.contains('title')) document.activeElement.blur()
+    await moving.current
+    const last = settled.current as { from: string; to: string } | undefined
+    const from = last?.from === path ? last.to : path
+    if (from === fresh) setFresh(pathOf(folder, titleOf(from)))
+    await move(from, pathOf(folder, titleOf(from)))
+  }
 
   const remove = (path: string) => confirm(`Apagar "${titleOf(path)}"?`) && attempt(async () => {
     close(path)
@@ -181,9 +300,9 @@ export function App() {
         try {
           if (isNote(file.name)) {
             const taken = linkResolver((await window.brain.load()).map(n => n.path))
-            let path = `inbox/${file.name}`
-            for (let i = 2; taken(titleOf(path)); i++) path = `inbox/${titleOf(file.name)} ${i}.md`
-            await window.brain.write(path, await file.text())
+            let path = `notes/${file.name}`
+            for (let i = 2; taken(titleOf(path)); i++) path = `notes/${titleOf(file.name)} ${i}.md`
+            await window.brain.write(path, await file.text(), true)
             added = path
           } else added = await window.brain.attach(file.name, new Uint8Array(await file.arrayBuffer()))
         } catch (error) {
@@ -216,17 +335,18 @@ export function App() {
 
   const commands: (Choice & { key?: string })[] = [
     { label: 'Início', run: () => show() },
-    { label: 'Nova nota', key: 'n', run: () => createIn('inbox') },
-    { label: 'Abrir nota', key: 'o', run: () => setPalette('notes') },
+    { label: 'Novo lembrete', key: 'n', run: () => createIn('notes') },
+    { label: 'Abrir lembrete', key: 'o', run: () => setPalette('notes') },
     { label: 'Abrir grafo', key: 'g', run: () => show(GRAPH) },
-    { label: 'Buscar em todas as notas', key: 'shift+f', run: () => setLeft('search') },
-    { label: 'Sincronizar', key: 'shift+s', run: () => sync() },
+    { label: 'Buscar em todos os lembretes', key: 'shift+f', run: () => setLeft('search') },
+    { label: 'Sincronizar memória local com a web', key: 'shift+s', run: () => sync() },
     { label: 'Adicionar arquivo', run: () => picker.current!.click() },
-    { label: 'Mostrar ou ocultar arquivos', run: () => setLeft(left ? null : 'files') },
+    { label: 'Mostrar ou ocultar memória', run: () => setLeft(left ? null : 'files') },
     { label: 'Mostrar ou ocultar links', run: () => setRight(!right) },
     { label: 'Fechar aba', key: 'w', run: () => active && close(active) },
     ...(active && active !== GRAPH ? [{ label: 'Apagar arquivo atual', run: () => { remove(active) } }] : []),
     { label: 'Trocar token do GitHub', run: () => { setNotice(''); setAsking(true) } },
+    { label: 'Sair', run: () => setLeaving(true) },
   ]
   const latest = useRef(commands)
   latest.current = commands
@@ -252,6 +372,7 @@ export function App() {
   if (!url || asking) {
     return (
       <Connect
+        help={help}
         url={url ?? undefined}
         reason={notice}
         onCancel={asking ? () => { setAsking(false); setNotice('') } : undefined}
@@ -259,6 +380,7 @@ export function App() {
           // Notes first: on an empty screen, opening a note by name would create a duplicate.
           await reload()
           setUrl(await window.brain.repository())
+          if (!asking) setLinking(true)
           setAsking(false)
           setNotice('')
           finished(result)
@@ -277,9 +399,10 @@ export function App() {
       <ul>{items.map(path => <li key={path}><button className="row" title={path} onClick={() => open(path)}>{titleOf(path)}</button></li>)}</ul>
     </section>
   )
+  const repository = new URL(url).pathname.slice(1).replace(/\.git$/, '')
   const nameOf = (tab: string) => (tab === GRAPH ? 'Grafo' : titleOf(tab))
-  const icon = (label: string, picture: ReactNode, run: () => void, pressed?: boolean) => (
-    <button className="icon" aria-label={label} title={label} aria-pressed={pressed} onClick={run}>{picture}</button>
+  const icon = (label: string, picture: ReactNode, run: () => void, pressed?: boolean, short = label) => (
+    <button className="icon named" aria-label={label} title={label} aria-pressed={pressed} onClick={run}>{picture}<span>{short}</span></button>
   )
   const syncIcon = <RefreshCw className={busy ? 'spin' : ''} />
 
@@ -287,11 +410,18 @@ export function App() {
     <div className="app" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); attach(e.dataTransfer.files) }}>
       <input ref={picker} type="file" multiple hidden aria-label="Escolher arquivos" onChange={e => { attach(e.target.files!).then(() => { if (picker.current) picker.current.value = '' }) }} />
 
+      <header className="topbar">
+        <Brand />
+        <p className="repo"><Repo /><span>{repository}</span></p>
+        <button className="button jump" onClick={() => setPalette('notes')}><Search /> Ir para um lembrete <kbd>Ctrl O</kbd></button>
+        {help && <a className="button" href={help} target="_blank">Ajuda</a>}
+        <button className="button" onClick={() => setLeaving(true)}><LogOut /> Sair</button>
+      </header>
       <div className="ribbon" role="toolbar" aria-label="Ações">
         {icon('Início', <House />, () => show(), !active)}
-        {icon('Arquivos', <PanelLeft />, () => setLeft(left === 'files' ? null : 'files'), left === 'files')}
+        {icon('Memória', <PanelLeft />, () => setLeft(left === 'files' ? null : 'files'), left === 'files')}
         {icon('Buscar', <Search />, () => setLeft(left === 'search' ? null : 'search'), left === 'search')}
-        {icon('Nova nota', <FilePlus />, () => createIn('inbox'))}
+        {icon('Novo lembrete', <FilePlus />, () => createIn('notes'))}
         {icon('Grafo', <GitFork />, () => show(GRAPH), active === GRAPH)}
         {icon('Adicionar arquivo', <Paperclip />, () => picker.current!.click())}
         {icon('Comandos', <Command />, () => setPalette('commands'))}
@@ -301,7 +431,7 @@ export function App() {
       {(left || (right && note)) && <div className="shade" onClick={() => { setLeft(null); setRight(false) }} />}
 
       {left && (
-        <aside className="left" aria-label={left === 'files' ? 'Painel de arquivos' : 'Painel de busca'}>
+        <aside className="left" aria-label={left === 'files' ? 'Painel de memória' : 'Painel de busca'}>
           {left === 'files' ? <Explorer paths={paths} current={active} onOpen={show} onCreate={createIn} /> : (
             <SearchPanel notes={notes} query={query} onQuery={setQuery} onOpen={show} />
           )}
@@ -328,7 +458,14 @@ export function App() {
         {active === GRAPH && <GraphView map={map} onOpen={open} current={tabs.findLast(t => t !== GRAPH)} />}
         {note && (
           <article key={note.path}>
+            <div className="thread" data-state={loose.includes(note.path) ? 'loose' : unsent.includes(note.path) ? 'changed' : 'kept'}>
+              <span>{loose.includes(note.path) ? 'Solto: só neste aparelho. As suas IAs ainda não leem.' : unsent.includes(note.path) ? 'Mudou aqui. As suas IAs ainda leem a versão anterior.' : 'Na memória. As suas IAs podem ler.'}</span>
+              {loose.includes(note.path) ? <button className="button primary" disabled={busy} onClick={() => connect(note.path, 'remember')}>Lembrar</button>
+                : unsent.includes(note.path) ? <button className="button" disabled={busy} onClick={() => sync()}>Sincronizar</button>
+                : <button className="button" disabled={busy} onClick={() => setForgetting(note.path)}>Esquecer</button>}
+            </div>
             <Title value={titleOf(note.path)} fresh={note.path === fresh} disabled={busy} onRename={name => rename(note.path, name)} />
+            {loose.includes(note.path) && kindOf(note.path) && <Kind value={kindOf(note.path)!} onChoose={folder => choose(note.path, folder)} />}
             <Editor text={note.text} revision={revision} readOnly={busy} titles={notes.map(n => titleOf(n.path))} exists={target => !!resolve(target)} onOpen={open} onChange={text => edit(note.path, text)} />
           </article>
         )}
@@ -341,18 +478,20 @@ export function App() {
         )}
         {!active && (
           <article className="home">
+            <Core repository={repository} paths={paths} links={cited} loose={loose} unsent={unsent} busy={busy} fading={fading} onOpen={show} onCreate={() => createIn('notes')} onAttach={() => picker.current!.click()}
+              onRemember={path => connect(path, 'remember')} onForget={setForgetting} onSync={() => sync()} />
             <div className="actions">
-              <button onClick={() => createIn('inbox')}>Criar nota <kbd>Ctrl N</kbd></button>
-              <button onClick={() => setPalette('notes')}>Abrir nota <kbd>Ctrl O</kbd></button>
-              <button onClick={() => show(GRAPH)}>Ver o grafo <kbd>Ctrl G</kbd></button>
+              {!linking && <button className="button" onClick={() => setLinking(true)}>Ligar uma IA</button>}
+              <button className="button only-small" onClick={() => setLeaving(true)}><LogOut /> Sair</button>
             </div>
+            {linking && <LinkBox url={url} onClose={() => setLinking(false)} />}
             <Home version={version} exists={path => paths.includes(path)} onOpen={show} />
           </article>
         )}
       </main>
 
       {right && note && (
-        <aside className="right" aria-label="Links da nota">
+        <aside className="right" aria-label="Links do lembrete">
           {links('Citada por', backlinks.map(e => e.from))}
           {links('Links', outgoing.map(e => e.to))}
           {links('Ligações sugeridas', suggested.map(e => (e.from === active ? e.to : e.from)))}
@@ -367,18 +506,23 @@ export function App() {
 
       <nav className="bottom" aria-label="Navegação">
         {icon('Início', <House />, () => show(), !active)}
-        {icon('Arquivos', <Files />, () => setLeft('files'))}
+        {icon('Memória', <Files />, () => setLeft('files'))}
         {icon('Buscar', <Search />, () => setLeft('search'))}
-        {icon('Nova nota', <FilePlus />, () => createIn('inbox'))}
+        {icon('Novo lembrete', <FilePlus />, () => createIn('notes'), undefined, 'Novo')}
         {icon('Grafo', <GitFork />, () => show(GRAPH))}
         {icon('Sincronizar', syncIcon, () => sync())}
       </nav>
 
       {palette === 'notes' && (
-        <Palette hint="Abrir ou criar nota" onClose={() => setPalette(undefined)} onCreate={name => attempt(async () => create(pathOf('inbox', name)))}
+        <Palette hint="Abrir ou criar lembrete" onClose={() => setPalette(undefined)} onCreate={name => attempt(async () => create(pathOf('notes', name)))}
           choices={paths.map(path => ({ label: titleOf(path), detail: folderOf(path), run: () => show(path) }))} />
       )}
       {palette === 'commands' && <Palette hint="Escolha um comando" onClose={() => setPalette(undefined)} choices={commands} />}
+      {forgetting && <Forget path={forgetting} onClose={() => setForgetting(undefined)} onForget={() => connect(forgetting, 'forget')} />}
+      {leaving && (
+        <Leave place={help ? 'navegador' : 'aparelho'} repository={repository} busy={busy} onLeave={leave} onClose={() => setLeaving(false)}
+          check={async () => { await flush(); return window.brain.unsynced() }} />
+      )}
       {toast}
     </div>
   )
@@ -412,7 +556,7 @@ function SearchPanel({ notes, query, onQuery, onOpen }: { notes: Note[]; query: 
   })
   return (
     <div className="search">
-      <input autoFocus type="search" placeholder="Buscar" aria-label="Buscar nas notas" value={query} onChange={e => onQuery(e.target.value)} />
+      <input autoFocus type="search" placeholder="Buscar" aria-label="Buscar nos lembretes" value={query} onChange={e => onQuery(e.target.value)} />
       {wanted && <p className="hint">{found.length} {found.length === 1 ? 'resultado' : 'resultados'}</p>}
       <ul aria-label="Resultados">
         {found.slice(0, 100).map(({ path, piece }) => (

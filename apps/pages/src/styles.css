@@ -162,3 +162,36 @@ kbd { font: inherit; font-size: 12px; color: var(--faint); margin-left: 6px; }
   kbd { display: none; }
 }
 @media (min-width: 769px) and (max-width: 1099px) { .left, .right { width: 220px; } }
+
+/* Página de ajuda (só na web) */
+.help { height: 100%; overflow: auto; padding: 24px 20px 64px; }
+.help > div { max-width: 640px; margin-inline: auto; }
+.help h2 { margin: 32px 0 8px; font-size: 19px; }
+.help ol { margin: 0; padding-left: 22px; display: grid; gap: 10px; }
+.help a:not(.button) { color: var(--accent); }
+.help .out { display: block; margin-top: 8px; padding: 10px 14px; color: var(--accent); text-align: center; }
+.help .primary { display: inline-block; border: 0; }
+.help code, .help pre { background: var(--code); border-radius: 4px; }
+.help code { padding: 1px 5px; overflow-wrap: anywhere; }
+.help pre { padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.help table { width: 100%; border-collapse: collapse; }
+.help th, .help td { padding: 8px; border: 1px solid var(--line); text-align: left; }
+.help dt { margin-top: 14px; font-weight: 600; }
+.help dd { margin: 2px 0 0; }
+.connect a:not(.button) { color: var(--accent); }
+
+/* Botões de ação com o nome à vista: ao lado do ícone no computador, embaixo dele onde falta largura */
+.named { display: inline-flex; align-items: center; gap: 8px; width: auto; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+.ribbon .named { width: 100%; }
+.app { grid-template-columns: 172px auto minmax(0, 1fr) auto; }
+.ribbon { padding: 6px; align-items: stretch; }
+@media (max-width: 1099px) {
+  .app { grid-template-columns: 76px auto minmax(0, 1fr) auto; }
+  .ribbon { padding: 6px 4px; }
+  .ribbon .named, .bottom .named, main > header .named { flex-direction: column; justify-content: center; gap: 2px; height: auto; min-height: 48px; padding: 4px 2px; font-size: 11px; line-height: 1.15; text-align: center; white-space: normal; }
+}
+@media (max-width: 768px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .bottom .named { flex: 1 1 0; min-width: 44px; font-size: 10px; letter-spacing: -.01em; white-space: nowrap; }
+  main > header .named { min-width: 52px; font-size: 10px; }
+}

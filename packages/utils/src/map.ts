@@ -77,7 +77,7 @@ export function mapFiles(map: BrainMap): Note[] {
   for (const node of map.nodes) if (node.degree) groups.set(node.group, [...(groups.get(node.group) ?? []), node.path])
   const report = `# Mapa do cérebro
 
-Gerado pelo app Shared Mind. Não edite: em caso de diferença, valem as notas.
+Gerado pelo app Memória Web. Não edite: em caso de diferença, valem as notas.
 
 ${map.nodes.length} notas, ${map.edges.filter(e => e.type === 'EXTRACTED').length} ligações, ${map.edges.filter(e => e.type === 'INFERRED').length} sugestões.
 

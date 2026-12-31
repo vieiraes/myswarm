@@ -3,7 +3,7 @@ export interface Note {
   text: string
 }
 
-export type SyncError = 'offline' | 'auth' | 'not-found' | 'other-repo' | 'failed'
+export type SyncError = 'offline' | 'auth' | 'not-found' | 'public' | 'other-repo' | 'failed'
 
 // A plain value, not an exception: error classes do not survive Electron IPC.
 export type SyncResult =
@@ -30,7 +30,14 @@ export interface BrainApi {
   repository(): Promise<string | null>
   connect(url: string, token: string): Promise<SyncResult>
   load(): Promise<Note[]>
-  write(path: string, text: string): Promise<void>
+  /** A new note written as loose stays on this device until `remember`. */
+  write(path: string, text: string, loose?: boolean): Promise<void>
+  /** Notes that no sync sends. */
+  loose(): Promise<string[]>
+  /** Puts a loose note in the memory and sends it. Without a connection it stays loose. */
+  remember(path: string): Promise<SyncResult>
+  /** Takes a note out of the memory and keeps it here, loose. The history of the repository still has it. */
+  forget(path: string): Promise<SyncResult>
   rename(from: string, to: string): Promise<void>
   remove(path: string): Promise<void>
   /** Paths of everything that is not a note: PDFs, documents, images. */
@@ -44,6 +51,10 @@ export interface BrainApi {
   history(after?: string): Promise<Commit[]>
   /** Text of a file before and after a commit. */
   versions(commit: string, path: string): Promise<{ before: string; after: string }>
+  /** Paths changed here that the repository does not have yet. */
+  unsynced(): Promise<string[]>
+  /** Erases the local copy and the token. The repository is not touched. */
+  disconnect(): Promise<void>
   pull(): Promise<SyncResult>
   sync(): Promise<SyncResult>
 }
