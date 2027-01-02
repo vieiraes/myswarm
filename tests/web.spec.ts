@@ -43,6 +43,7 @@ test('the presentation page explains, fits and leads to the app and to the help'
     expect(await page.locator('.landing').evaluate(e => e.scrollWidth <= e.clientWidth), String(width)).toBe(true)
   }
   for (const name of ['What it is for', 'Which AIs it works with', 'How it works', 'How to use it', 'Your data', 'Open source']) await expect(page.getByRole('heading', { level: 2, name })).toBeAttached()
+  for (const name of ['Where everything lives', 'How a note becomes memory']) await expect(page.getByRole('figure', { name })).toContainText('Your GitHub')
   // The recording is really there, and stays still for who asked for less motion.
   const video = page.locator('video')
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(0)

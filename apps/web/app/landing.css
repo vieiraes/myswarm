@@ -50,13 +50,41 @@
 .landing .file pre { padding: 16px; font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; background: none; border: 0; }
 .landing p code { color: var(--text); font-size: .9em; }
 
-.landing .flow { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 64px; margin-top: 36px; }
-.landing .flow li { position: relative; padding: 22px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); }
-.landing .flow .center { border-color: var(--amber); }
-.landing .flow li p { margin-top: 6px; font-size: 16px; }
-/* A line with two points: notes go both ways. */
-.landing .flow li + li::before { content: '⟷'; position: absolute; left: -65px; top: 50%; width: 64px; translate: 0 -50%; text-align: center; color: var(--amber); font-size: 28px; line-height: 1; }
+/* Diagrams: boxes in a grid, with the lines between them in tracks of their own. */
+.landing .map { margin-top: 44px; }
+.landing .map h3 { margin-bottom: 18px; font-size: 20px; }
+.landing .parts { display: grid; }
+.landing .system { grid-template: 'app sync memory git ais' auto '. . . . code' auto 'note note note . projects' auto / minmax(0, 1fr) 150px minmax(0, 1.25fr) 150px minmax(0, 1fr); }
+.landing .life { grid-template: 'loose pull memory connect quick' auto / minmax(0, 1fr) 150px minmax(0, 1.25fr) 150px minmax(0, 1fr); }
+.landing .part { padding: 18px 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); font-size: 15px; line-height: 1.5; }
+.landing .part[data-main] { border-color: var(--amber); }
+.landing .part h4 { margin: 0; font-size: 18px; line-height: 1.35; font-weight: 600; }
+.landing .part .place { margin-bottom: 12px; color: var(--amber); font-size: 14px; }
+.landing .part li { padding: 6px 0; border-top: 1px solid var(--line); color: var(--muted); }
+.landing .part dl { display: grid; gap: 12px; }
+.landing .part dt { font: 600 14px var(--mono); }
+.landing .part code { color: var(--text); font-size: 13px; }
+.landing .line { position: relative; display: grid; grid-template-rows: 1fr 12px 1fr; align-self: center; padding-inline: 6px; text-align: center; }
+.landing .line p { align-self: end; padding-bottom: 6px; font-size: 13px; line-height: 1.35; }
+.landing .line b, .landing .line span { display: block; }
+.landing .line span { margin-top: 2px; }
+.landing .line i { position: relative; grid-row: 2; height: 2px; margin: 5px 7px; background: var(--amber); }
+.landing .line i::before, .landing .line i::after { position: absolute; top: -5px; border: 6px solid transparent; }
+.landing .line i[data-from]::before { content: ''; left: -8px; border-left: 0; border-right: 9px solid var(--amber); }
+.landing .line i[data-to]::after { content: ''; right: -8px; border-right: 0; border-left: 9px solid var(--amber); }
+.landing .both { display: grid; align-content: center; gap: 14px; }
+.landing .both .line { grid-template-rows: auto 12px; }
+.landing .system [style*='code'] { grid-template: 'i p' 56px / 12px auto; justify-content: center; align-items: center; gap: 8px; }
+.landing .system [style*='code'] p { grid-area: p; align-self: center; padding: 0; }
+.landing .system [style*='code'] i { grid-area: i; }
+.landing .map figcaption { align-self: center; padding-right: 20px; color: var(--muted); font-size: 16px; text-wrap: pretty; }
+.landing .map figcaption b { color: var(--text); font-weight: 600; }
 .landing .words { display: grid; grid-template-columns: repeat(3, 1fr); gap: 64px; margin-top: 36px; font-size: 16px; }
+
+/* Lines that go down: the one to the code, always, and all of them on a phone. */
+.landing .system [style*='code'] i { width: 2px; height: auto; align-self: stretch; margin: 11px 5px; }
+.landing .system [style*='code'] i::before { top: -8px; left: -5px; border: 6px solid transparent; border-top: 0; border-bottom: 9px solid var(--amber); }
+.landing .system [style*='code'] i::after { top: auto; bottom: -8px; right: -5px; border: 6px solid transparent; border-bottom: 0; border-top: 9px solid var(--amber); }
 
 .landing .how { counter-reset: step; display: grid; grid-template-columns: 1fr 1fr; gap: 40px 64px; margin-top: 36px; }
 .landing .how li { counter-increment: step; position: relative; display: grid; gap: 8px; align-content: start; padding-left: 48px; min-width: 0; }
@@ -84,11 +112,20 @@
   .landing section { padding-top: 64px; }
   .landing .hero { padding-top: 36px; }
   .landing .hero, .landing .split { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-  .landing .flow, .landing .words, .landing .how { grid-template-columns: minmax(0, 1fr); }
-  .landing .flow { gap: 48px; }
+  .landing .words, .landing .how { grid-template-columns: minmax(0, 1fr); }
   .landing .words { gap: 20px; }
   .landing .how { gap: 32px; }
-  .landing .flow li + li::before { left: 0; right: 0; top: -24px; width: auto; content: '↕'; }
+  .landing .system { grid-template: 'note' auto 'app' auto 'sync' auto 'memory' auto 'git' auto 'ais' auto 'code' auto 'projects' auto / minmax(0, 1fr); }
+  .landing .life { grid-template: 'loose' auto 'pull' auto 'memory' auto 'connect' auto 'quick' auto / minmax(0, 1fr); }
+  .landing .map figcaption { padding: 0 0 20px; }
+  .landing .both { display: flex; justify-content: center; gap: 32px; }
+  .landing .line, .landing .both .line { grid-template: 'i p' minmax(60px, auto) / 12px auto; justify-content: start; align-items: center; gap: 8px; }
+  .landing .parts > .line, .landing .system [style*='code'], .landing .both { justify-content: start; padding-left: 28px; }
+  .landing .both .line { padding-left: 0; }
+  .landing .line p { grid-area: p; align-self: center; max-width: 230px; padding: 8px 0; text-align: left; }
+  .landing .line i { grid-area: i; width: 2px; height: auto; align-self: stretch; margin: 11px 5px; }
+  .landing .line i[data-from]::before { top: -8px; left: -5px; border: 6px solid transparent; border-top: 0; border-bottom: 9px solid var(--amber); }
+  .landing .line i[data-to]::after { top: auto; bottom: -8px; right: -5px; border: 6px solid transparent; border-bottom: 0; border-top: 9px solid var(--amber); }
   .landing h2 { font-size: 27px; }
 }
 /* On a phone the recording shows only the line and the core, or nothing could be read. */

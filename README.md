@@ -56,12 +56,14 @@ You need a GitHub account. Steps 1 to 3 are done only once.
    - Under **Permissions**, check that **Contents** is set to **Read and write**.
    - Click **Generate token** and copy the `github_pat_…` code. It is shown only once.
 3. **Connect.** Open [the app](https://myswarm.fly.dev/app) and paste the repository address and the token.
-4. **Write a reminder.** It starts out loose: it stays in your browser only. On Home, pull the line to the core, or click **Remember**, and it goes to the repository.
-5. **Connect each of your AIs.** Send the same message to all of them, with your address, in any project:
+4. **Add your projects.** On Home, click **Add project** and paste the address of each one, public or private. Its memory stays in your private notes repository, and nothing is written in the project.
+5. **Write a reminder.** It starts out loose: it stays in your browser only. On Home, pull the line to the core, or click **Remember**, and it goes to the repository.
+6. **Connect each of your AIs.** Send the same message to all of them, with your address, in any project:
 
    ```text
    Use the repository https://github.com/your-username/my-swarm-memory as your memory.
    Clone it into its own folder, read AGENTS.md and follow the instructions.
+   Find the note of the project you are working on: the line "Repository:" has the address of its code. If there is none, create it in projects/.
    When you start working, read the notes on the subject.
    When you finish, write down what was decided and what is left to do, then push.
    ```
@@ -144,6 +146,15 @@ Git runs on the device itself, with [isomorphic-git](https://isomorphic-git.org)
 **Conflicts:** when both sides change the same note and the passages cannot be merged automatically, the GitHub version stays in place and yours becomes a copy with `(conflict …)` in its name. Nothing is discarded.
 
 **Time:** Git stores dates in seconds. The app writes the milliseconds in the last line of the commit message, `Exact-Time: …`.
+
+### Quick notes
+
+Quick notes save as you type and sync by themselves. They live in the `quick-notes` branch of the same repository, one file per note, so they never enter the memory, the map or the history of `main`.
+
+- Each file starts with a small header (`modified`, `pinned`, `trashed`, `memory`), and the first line of the text is the title.
+- The app saves 0.3 s after the last key and syncs 2 s after it. With the section open it also looks for changes from other devices every 30 s, and stops after 5 minutes without use.
+- Edits to the same note on two devices are merged by line. When both changed the same line, both versions stay in the list.
+- **Connect to memory** writes the note as a reminder in `main`, with a link to the chosen one. The quick note keeps only the name of that reminder.
 
 ### Web server
 

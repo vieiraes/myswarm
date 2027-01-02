@@ -39,11 +39,15 @@ export default () => (
       <table>
         <thead><tr><th>Field</th><th>What to paste</th></tr></thead>
         <tbody>
-          <tr><td>Repository</td><td>The address from step 1</td></tr>
+          <tr><td>Notes repository</td><td>The address from step 1, not the one with your project’s code</td></tr>
           <tr><td>Access token</td><td>The code from step 2</td></tr>
         </tbody>
       </table>
       <p>Click <b>Connect</b>. You do this once per browser.</p>
+
+      <h2 id="projects">Add your projects</h2>
+      <p>On <b>Home</b>, click <b>Add project</b> and paste the address, such as <code>https://github.com/your-username/your-project</code>. The project can be public or private, and in any Git service.</p>
+      <p>MySwarm creates a note for it in your private repository, with the address in the first line. That is how an AI working on that code knows which memory to read. Nothing is written in the project, so whoever visits it sees no sign of your notes.</p>
 
       <h2 id="notes">4. Write a reminder and link it to the memory</h2>
       <p>Click <b>New reminder</b> and write. It starts out <b>loose</b>: it stays in this browser only, and your AIs cannot read it.</p>
@@ -52,6 +56,12 @@ export default () => (
       <p>No longer want it remembered? Pull its dot to the <b>forgetting zone</b>, or click <b>Forget</b>. The reminder becomes loose again. The GitHub history still keeps the old version.</p>
       <p>To link one reminder to another, write its name in double brackets: <code>[[Reminder name]]</code>. To store a PDF, document or image, click <b>Add file</b>. Text is extracted from PDF, Word, Excel and PowerPoint files so your AIs can read it.</p>
       <p><b>Sync</b> brings this browser and GitHub to the same state: it sends what you changed and fetches what your AIs wrote. Loose reminders are not sent.</p>
+
+      <h2 id="quick">Quick notes, for ideas on the go</h2>
+      <p>Click <b>Quick notes</b>, then <b>New note</b>, and write. There is no title to fill in and no button to save: the note saves as you type and syncs by itself a moment later. Without a connection it waits on the device and syncs when the connection returns.</p>
+      <p>Quick notes are not part of the memory. They go to the same private repository, in a separate branch called <code>quick-notes</code>, which your AIs do not open unless you ask them to. So do not write passwords there either.</p>
+      <p>When an idea belongs to a project, open the note and click <b>Connect to memory</b>. Choose the reminder it is about: the note becomes a reminder linked to that one, goes to GitHub, and stays in the list marked <b>In memory</b>.</p>
+      <p>On a phone, add <code>/app#quick</code> to the home screen to open straight into your notes.</p>
 
       <h2 id="ai">5. Connect your AIs</h2>
       <p>The AI must be able to use Git and have access to the notes repository. Send this message, with your address, to each one you use, such as Claude Code, Copilot, Antigravity CLI (Gemini), or an agent tool running DeepSeek or Grok:</p>
@@ -67,7 +77,9 @@ export default () => (
         <dt>“The app is already open in another tab”</dt>
         <dd>Use the other tab, or close it and click <b>Try again</b>.</dd>
         <dt>“This repository is public”</dt>
-        <dd>MySwarm accepts private repositories only. On GitHub, open <b>Settings</b>, then <b>Change visibility</b>, and make it private.</dd>
+        <dd>MySwarm accepts private repositories only. If that is the repository of a project, leave it as it is: connect the one from step 1, which holds just your notes, and then use <b>Add project</b>. If it is your notes repository, open <b>Settings</b> on GitHub, then <b>Change visibility</b>, and make it private.</dd>
+        <dt>“This looks like the repository of a project”</dt>
+        <dd>The repository has files that are not notes, and nothing was changed in it. Connect the one from step 1. If you really keep your notes together with other files, click <b>Connect to it anyway</b>.</dd>
         <dt>“Offline”</dt>
         <dd>Your notes are still saved in this browser. Sync when you are back online.</dd>
         <dt>“This device already uses…”</dt>

@@ -1,8 +1,8 @@
 import git, { type HttpClient, type PromiseFsClient } from 'isomorphic-git'
 import type { BrainApi, Change, Note, SyncError, SyncResult } from '@myswarm/model'
-import { buildMap, byText, descriptionOf, isAttachment, isConvertible, isNote, isSafePath, isValidName, linkResolver, mapFiles, renameLinks, titleOf } from '@myswarm/utils'
+import { buildMap, byText, codeIn, descriptionOf, isAttachment, isConvertible, isNote, isSafePath, isValidName, linkResolver, mapFiles, quickName, quickTitle, readQuick, renameLinks, titleOf, writeQuick } from '@myswarm/utils'
 import { defaultFiles } from './defaults.ts'
-import { conflictPath, mergeText } from './merge.ts'
+import { conflictPath, mergeQuick, mergeText } from './merge.ts'
 
 export interface Platform {
   /** Node's fs, or anything with the same promise calls. */
@@ -49,7 +49,11 @@ class BrainError extends Error {
 /** Git keeps the date of a commit in whole seconds. The exact time goes in the last line of the message. */
 const exact = /\n+(?:Exact-Time|Hora-Exata): (\S+)\s*$/
 
-export function createBrain({ fs, http, dir, author, token, convert }: Platform): BrainApi {
+type QuickApi = Extract<keyof BrainApi, `quick${string}`>
+
+/** One branch of the repository, with its local copy. `plain` holds only notes: no default files and no map. */
+function createStore({ fs, http, dir, author, token, convert }: Platform, plain = false) {
+  const merge = plain ? mergeQuick : mergeText
   const io = fs.promises as typeof fs.promises & { rename(from: string, to: string): Promise<void>; rm(path: string, options: { recursive: true; force: true }): Promise<void> }
   const gitdir = `${dir}/git`
   const draftsFile = `${dir}/drafts.json`
@@ -252,7 +256,7 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
         merged.set(path, o)
         continue
       }
-      const text = isNote(path) ? mergeText(await textOf(o.oid), b ? await textOf(b.oid) : '', await textOf(t.oid)) : undefined
+      const text = isNote(path) ? merge(await textOf(o.oid), b ? await textOf(b.oid) : '', await textOf(t.oid)) : undefined
       if (text !== undefined) {
         merged.set(path, await entryOf(text))
         continue
@@ -312,7 +316,7 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
         await fetch()
         unreported.push(...(await mergeRemote()))
         if (!push) break
-        await writeGenerated(withDefaults)
+        if (!plain) await writeGenerated(withDefaults)
         const name = await branch()
         if ((await head()) === (await oidOf(`refs/remotes/${remote}/${name}`))) break
         try {
@@ -331,9 +335,18 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
   }
 
   return {
+    /** Points an empty store at a branch of a repository that is already connected. */
+    prepare: (url: string, name: string) => exclusive(async () => {
+      if (await config(`remote.${remote}.url`)) return
+      await io.mkdir(dir, { recursive: true })
+      await git.init({ ...repo, bare: true, defaultBranch: name })
+      await git.setConfig({ ...repo, path: 'sharedmind.branch', value: name })
+      await git.addRemote({ ...repo, remote, url, force: true })
+    }),
+
     repository: () => exclusive(async () => ((await head()) && (await config(`remote.${remote}.url`))) || null),
 
-    connect: (address, newToken) => exclusive(async () => {
+    connect: (address, newToken, sure = false) => exclusive(async () => {
       const previous = await token.get().catch(() => null)
       const connected = await head()
       const attempt = async (): Promise<SyncResult> => {
@@ -349,6 +362,12 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
           await git.init({ ...repo, bare: true, defaultBranch: name })
           await git.addRemote({ ...repo, remote, url, force: true })
           await git.setConfig({ ...repo, path: 'sharedmind.branch', value: name })
+          // Looked at before anything is written: the folders of the memory have no place among someone's code.
+          if (!sure) {
+            await fetch()
+            const code = codeIn([...(await filesOf(await oidOf(`refs/remotes/${remote}/${name}`))).keys()])
+            if (code.length) throw new BrainError('has-code', code.slice(0, 3).join(', '))
+          }
         }
         return run(true, true)
       }
@@ -357,6 +376,11 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
         // A refused token must not replace the one that works, nor a mistyped address hold the device.
         if (previous) await token.set(previous)
         if (!connected) for (const ref of await git.listRefs({ ...repo, filepath: 'refs' }).catch(() => [])) await git.deleteRef({ ...repo, ref: `refs/${ref}` })
+        if (!connected && result.error === 'has-code') {
+          // Nobody asked for a copy of that project here.
+          await io.rm(gitdir, { recursive: true, force: true })
+          for (const key of Reflect.ownKeys(cache)) delete cache[key]
+        }
       }
       return result
     }),
@@ -528,6 +552,119 @@ export function createBrain({ fs, http, dir, author, token, convert }: Platform)
 
     pull: () => exclusive(() => run(false)),
     sync: () => exclusive(() => run(true)),
+  } satisfies Omit<BrainApi, QuickApi | 'share'> & Record<string, unknown>
+}
+
+/** Another branch: an AI that opens the repository does not see it, and the history of the memory stays clean. */
+const QUICK = 'quick-notes'
+
+export function createBrain(platform: Platform): BrainApi {
+  const { prepare: _, ...memory } = createStore(platform)
+  // Inside the folder of the memory, so that erasing one erases both.
+  const quick = createStore({ ...platform, dir: `${platform.dir}/quick` }, true)
+  const pathOf = (id: string) => `${id}.md`
+
+  let prepared: Promise<void> | undefined
+  const ready = () => prepared ??= (async () => {
+    const url = await memory.repository()
+    if (!url) throw new Error('No repository connected')
+    await quick.prepare(url, QUICK)
+  })().catch(error => { prepared = undefined; throw error })
+
+  const all = async () => {
+    await ready()
+    return (await quick.load()).map(({ path, text }) => readQuick(titleOf(path), text))
+  }
+  /** The quick notes that became the reminder at `path`. */
+  const pointing = async (path: string) => {
+    const resolve = linkResolver((await memory.load()).map(note => note.path))
+    return (await all()).filter(note => note.memory && resolve(note.memory) === path)
+  }
+
+  return {
+    ...memory,
+
+    rename: async (from, to) => {
+      const notes = await pointing(from)
+      await memory.rename(from, to)
+      for (const note of notes) await quick.write(pathOf(note.id), writeQuick({ ...note, memory: titleOf(to) }))
+    },
+
+    remove: async path => {
+      const notes = await pointing(path)
+      await memory.remove(path)
+      for (const note of notes) await quick.remove(pathOf(note.id))
+    },
+
+    disconnect: async () => {
+      prepared = undefined
+      await quick.disconnect()
+      await memory.disconnect()
+    },
+
+    quickNotes: async () => {
+      const notes = await all()
+      const reminders = await memory.load()
+      const resolve = linkResolver(reminders.map(note => note.path))
+      return notes.flatMap(note => {
+        if (!note.memory) return [note]
+        // Another device may not have the reminder yet, and an AI may have renamed it.
+        const path = resolve(note.memory)
+        return path ? [{ ...note, memory: path, text: `${titleOf(path)}\n${reminders.find(reminder => reminder.path === path)!.text}` }] : []
+      })
+    },
+
+    quickSave: async (note, base) => {
+      const now = (await all()).find(other => other.id === note.id)
+      if (now?.memory) throw new Error('This note is already in the memory')
+      let text = note.text
+      if (now && now.text !== base && now.text !== text) {
+        const merged = mergeText(text, base, now.text)
+        // Both sides changed the same lines: the version that came from the sync goes to a note of its own.
+        if (merged === undefined) await quick.write(conflictPath(pathOf(note.id), () => false), writeQuick({ ...now, pinned: false }))
+        else text = merged
+      }
+      const saved = { ...note, text }
+      await quick.write(pathOf(note.id), writeQuick(saved))
+      return saved
+    },
+
+    quickRemove: async id => {
+      await ready()
+      await quick.remove(pathOf(id))
+    },
+
+    quickConnect: async (id, target) => {
+      const note = (await all()).find(note => note.id === id)
+      if (!note || note.memory) throw new Error('Note not found')
+      const paths = (await memory.load()).map(note => note.path)
+      const resolve = linkResolver(paths)
+      const name = quickName(note.text)
+      let path = `notes/${name}.md`
+      for (let i = 2; resolve(titleOf(path)); i++) path = `notes/${name} ${i}.md`
+      // The file name already says the first line, unless it had to be cut or changed.
+      const first = note.text.split('\n').findIndex(line => line.trim())
+      const body = quickTitle(note.text) === name ? note.text.split('\n').slice(first + 1).join('\n').replace(/^\n+/, '') : note.text
+      const link = target && `[[${resolve(titleOf(target)) === target ? titleOf(target) : target.replace(/\.md$/i, '')}]]`
+      // The reminder first: if the app dies here the note is in both places, and not in none.
+      await memory.write(path, link ? `${body.trimEnd()}${body.trim() && '\n\n'}${link}\n` : body)
+      await quick.write(pathOf(id), writeQuick({ ...note, text: '', memory: titleOf(path) }))
+      return path
+    },
+
+    quickUnsynced: async () => {
+      const notes = new Map((await all()).map(note => [note.id, note.memory ?? quickName(note.text)]))
+      return (await quick.unsynced()).map(path => notes.get(titleOf(path)) ?? 'Deleted quick note')
+    },
+
+    quickSync: async () => {
+      try {
+        await ready()
+      } catch (error) {
+        return failure(error)
+      }
+      return quick.sync()
+    },
   }
 }
 

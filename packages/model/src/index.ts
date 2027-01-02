@@ -3,7 +3,7 @@ export interface Note {
   text: string
 }
 
-export type SyncError = 'offline' | 'auth' | 'not-found' | 'public' | 'other-repo' | 'failed'
+export type SyncError = 'offline' | 'auth' | 'not-found' | 'public' | 'other-repo' | 'has-code' | 'failed'
 
 // A plain value, not an exception: error classes do not survive Electron IPC.
 export type SyncResult =
@@ -25,10 +25,23 @@ export interface Commit {
   changes: Change[]
 }
 
+/** A note outside the memory: it saves and syncs by itself, and no AI reads it as memory. */
+export interface QuickNote {
+  id: string
+  text: string
+  /** Milliseconds, as Date takes. */
+  modified: number
+  pinned: boolean
+  trashed: boolean
+  /** Name of the reminder this note became. Its text lives there. */
+  memory?: string
+}
+
 export interface BrainApi {
   /** Address of the connected repository, or null before the first connection. */
   repository(): Promise<string | null>
-  connect(url: string, token: string): Promise<SyncResult>
+  /** Refuses with `has-code` a repository that looks like a project, unless the person is sure. */
+  connect(url: string, token: string, sure?: boolean): Promise<SyncResult>
   load(): Promise<Note[]>
   /** A new note written as loose stays on this device until `remember`. */
   write(path: string, text: string, loose?: boolean): Promise<void>
@@ -57,6 +70,15 @@ export interface BrainApi {
   disconnect(): Promise<void>
   pull(): Promise<SyncResult>
   sync(): Promise<SyncResult>
+  quickNotes(): Promise<QuickNote[]>
+  /** Saves a quick note. `base` is the text the edit started from: what a sync brought meanwhile is merged in. */
+  quickSave(note: QuickNote, base: string): Promise<QuickNote>
+  quickRemove(id: string): Promise<void>
+  /** Turns a quick note into a reminder, linked to another one when `target` is given. Returns its path. */
+  quickConnect(id: string, target?: string): Promise<string>
+  /** Titles of the quick notes the repository does not have yet. */
+  quickUnsynced(): Promise<string[]>
+  quickSync(): Promise<SyncResult>
 }
 
 export interface MapNode {

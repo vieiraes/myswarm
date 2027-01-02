@@ -4,9 +4,10 @@ import { LinkBox } from './LinkBox.tsx'
 import { Core, Forget } from './Core.tsx'
 import { Kind, kindOf, type KindFolder } from './Kind.tsx'
 import { Leave } from './Leave.tsx'
-import { Command, FilePlus, Files, GitFork, House, LogOut, Menu, PanelLeft, PanelRight, Paperclip, RefreshCw, Repo, Search, Trash2, X } from './icons.ts'
+import { Command, FilePlus, Files, GitFork, House, LogOut, Menu, Note as Sheet, PanelLeft, PanelRight, Paperclip, RefreshCw, Repo, Search, Trash2, X } from './icons.ts'
 import type { Note, SyncResult } from '@myswarm/model'
-import { buildMap, descriptionOf, folderOf, isNote, isValidName, linkResolver, maskCode, titleOf } from '@myswarm/utils'
+import { buildMap, descriptionOf, folderOf, isNote, isValidName, linkResolver, maskCode, projectNote, projectText, titleOf } from '@myswarm/utils'
+import { AddProject, dropProject, keptProject } from './AddProject.tsx'
 import { Attachment } from './Attachment.tsx'
 import { Connect, explain } from './Connect.tsx'
 import { Editor } from './Editor.tsx'
@@ -14,8 +15,13 @@ import { Explorer } from './Explorer.tsx'
 import { GraphView } from './GraphView.tsx'
 import { Home } from './Home.tsx'
 import { Palette, type Choice } from './Palette.tsx'
+import { QuickNotes } from './QuickNotes.tsx'
+import { useQuick } from './useQuick.ts'
 
 const GRAPH = 'graph:'
+const QUICK = 'quick:'
+/** Tabs that are not a file. */
+const isScreen = (tab: string) => tab === GRAPH || tab === QUICK
 const isLeftover = (note: Note) => /(^|\/)(Untitled|Sem título)( \d+)?\.md$/.test(note.path) && !note.text.trim()
 const small = () => matchMedia('(max-width: 768px)').matches
 /** A typed name becomes one file: a slash in it would silently make a folder. */
@@ -29,6 +35,8 @@ const messageOf = (error: unknown) => (error as Error).message.replace(/^Error i
 export function App({ help }: { help?: string }) {
   const [linking, setLinking] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  /** Address in the window that adds a project, while it is open. */
+  const [adding, setAdding] = useState<string>()
   /** Notes only on this device, by choice, and memories changed here that GitHub does not have yet. */
   const [loose, setLoose] = useState<string[]>([])
   const [unsent, setUnsent] = useState<string[]>([])
@@ -72,13 +80,21 @@ export function App({ help }: { help?: string }) {
   const current = useRef(active)
   current.current = active
   const note = notes.find(n => n.path === active)
+  const quick = useQuick({
+    connected: !!url, open: active === QUICK && !asking,
+    onResult: result => {
+      if (result.ok) return setNotice('A quick note was changed in two places at once. Both versions are in the list.')
+      if (result.error === 'auth') setAsking(true)
+      setNotice(explain(result))
+    },
+  })
 
   async function reload() {
     const [nextNotes, nextFiles] = [await window.brain.load(), await window.brain.files()]
     const [nextLoose, waiting] = [await window.brain.loose(), await window.brain.unsynced()]
     setLoose(nextLoose)
     setUnsent([...new Set([...waiting, ...pending.current.keys()])].filter(path => !nextLoose.includes(path)))
-    const known = new Set([...nextNotes.map(n => n.path), ...nextFiles, GRAPH])
+    const known = new Set([...nextNotes.map(n => n.path), ...nextFiles, GRAPH, QUICK])
     // What is being typed is newer than the disk.
     const current = nextNotes.map(note => ({ ...note, text: pending.current.get(note.path) ?? note.text }))
     setNotes(current)
@@ -178,6 +194,9 @@ export function App({ help }: { help?: string }) {
     try {
       if (syncFirst) {
         await flush()
+        await quick.save()
+        const sent = await window.brain.quickSync()
+        if (!sent.ok) return `Nothing was erased. ${explain(sent)}`
         // Leaving erases the loose ones too, so keeping everything means remembering them first.
         let result = await window.brain.sync()
         for (const path of await window.brain.loose()) if (result.ok && !result.conflicts.length) result = await window.brain.remember(path)
@@ -191,6 +210,7 @@ export function App({ help }: { help?: string }) {
       }
       clearTimeout(timer.current)
       pending.current.clear()
+      quick.reset()
       await window.brain.disconnect()
       setLeaving(false)
       setLinking(false)
@@ -254,6 +274,43 @@ export function App({ help }: { help?: string }) {
     for (let i = 2; resolve(titleOf(path)); i++) path = `${folder}/Untitled ${i}.md`
     setFresh(path)
     create(path)
+  }
+
+  /** Writes the memory of a project, or opens the one it has. Returns the reason when it cannot. */
+  async function addProject(url: string, name: string) {
+    if (busy) return 'The app is syncing. Try again in a moment.'
+    try {
+      await flush()
+      // Asks the disk, not the screen, as create does.
+      const existing = projectNote(await window.brain.load(), url)
+      const path = existing ?? pathOf('projects', name)
+      if (!existing) {
+        if ((await window.brain.load()).some(n => titleOf(n.path).toLowerCase() === name.toLowerCase())) return `There is already a reminder called "${name}". Choose another name.`
+        await window.brain.write(path, projectText(url))
+        await reload()
+        sync()
+      }
+      show(path)
+    } catch (error) {
+      return messageOf(error)
+    }
+  }
+
+  /** A quick note becomes a reminder, linked to the chosen one, and goes to GitHub. */
+  async function remember(id: string, target?: string) {
+    if (busy) return
+    setBusy(true)
+    await attempt(async () => {
+      await quick.save()
+      const path = await window.brain.quickConnect(id, target)
+      await reload()
+      await quick.reload()
+      show(path)
+      // Runs as soon as the app is free.
+      asked.current = true
+      quick.sync()
+    })
+    setBusy(false)
   }
 
   function open(target: string) {
@@ -334,6 +391,8 @@ export function App({ help }: { help?: string }) {
   useEffect(() => {
     window.brain.repository().then(async url => {
       if (url) await reload()
+      // An address to keep on the home screen of the phone: it opens ready to write.
+      if (url && location.hash === '#quick') show(QUICK)
       setUrl(url)
       if (url) sync('pull')
     }).catch(error => setNotice(messageOf(error)))
@@ -349,6 +408,8 @@ export function App({ help }: { help?: string }) {
   const commands: (Choice & { key?: string })[] = [
     { label: 'Home', run: () => show() },
     { label: 'New reminder', key: 'n', run: () => createIn('notes') },
+    { label: 'Quick notes', run: () => show(QUICK) },
+    { label: 'Add project', run: () => setAdding('') },
     { label: 'Open reminder', key: 'o', run: () => setPalette('notes') },
     { label: 'Open graph', key: 'g', run: () => show(GRAPH) },
     { label: 'Search all reminders', key: 'shift+f', run: () => setLeft('search') },
@@ -357,7 +418,7 @@ export function App({ help }: { help?: string }) {
     { label: 'Show or hide memory', run: () => setLeft(left ? null : 'files') },
     { label: 'Show or hide links', run: () => setRight(!right) },
     { label: 'Close tab', key: 'w', run: () => active && close(active) },
-    ...(active && active !== GRAPH ? [{ label: 'Delete current file', run: () => { remove(active) } }] : []),
+    ...(active && !isScreen(active) ? [{ label: 'Delete current file', run: () => { remove(active) } }] : []),
     { label: 'Change GitHub token', run: () => { setNotice(''); setAsking(true) } },
     { label: 'Sign out', run: () => setLeaving(true) },
   ]
@@ -393,7 +454,11 @@ export function App({ help }: { help?: string }) {
           // Notes first: on an empty screen, opening a note by name would create a duplicate.
           await reload()
           setUrl(await window.brain.repository())
-          if (!asking) setLinking(true)
+          if (!asking) {
+            setLinking(true)
+            setAdding(keptProject())
+          }
+          dropProject()
           setAsking(false)
           setNotice('')
           finished(result)
@@ -413,7 +478,7 @@ export function App({ help }: { help?: string }) {
     </section>
   )
   const repository = new URL(url).pathname.slice(1).replace(/\.git$/, '')
-  const nameOf = (tab: string) => (tab === GRAPH ? 'Graph' : titleOf(tab))
+  const nameOf = (tab: string) => (tab === GRAPH ? 'Graph' : tab === QUICK ? 'Quick notes' : titleOf(tab))
   const icon = (label: string, picture: ReactNode, run: () => void, pressed?: boolean, short = label) => (
     <button className="icon named" aria-label={label} title={label} aria-pressed={pressed} onClick={run}>{picture}<span>{short}</span></button>
   )
@@ -435,6 +500,7 @@ export function App({ help }: { help?: string }) {
         {icon('Memory', <PanelLeft />, () => setLeft(left === 'files' ? null : 'files'), left === 'files')}
         {icon('Search', <Search />, () => setLeft(left === 'search' ? null : 'search'), left === 'search')}
         {icon('New reminder', <FilePlus />, () => createIn('notes'))}
+        {icon('Quick notes', <Sheet />, () => show(QUICK), active === QUICK)}
         {icon('Graph', <GitFork />, () => show(GRAPH), active === GRAPH)}
         {icon('Add file', <Paperclip />, () => picker.current!.click())}
         {icon('Commands', <Command />, () => setPalette('commands'))}
@@ -462,13 +528,14 @@ export function App({ help }: { help?: string }) {
         </div>
         <header>
           <span className="menu">{icon('Menu', <Menu />, () => setLeft('files'))}</span>
-          <span className="where">{active === GRAPH ? 'Graph' : !active ? 'Home' : active.replace(/\.md$/, '').split('/').join(' / ')}</span>
-          {active && active !== GRAPH && icon('Delete', <Trash2 />, () => remove(active))}
+          <span className="where">{active && isScreen(active) ? nameOf(active) : !active ? 'Home' : active.replace(/\.md$/, '').split('/').join(' / ')}</span>
+          {active && !isScreen(active) && icon('Delete', <Trash2 />, () => remove(active))}
           <span className="menu">{icon('Commands', <Command />, () => setPalette('commands'))}</span>
           {note && icon('Links', <PanelRight />, () => setRight(!right), right)}
         </header>
 
-        {active === GRAPH && <GraphView map={map} onOpen={open} current={tabs.findLast(t => t !== GRAPH)} />}
+        {active === GRAPH && <GraphView map={map} onOpen={open} current={tabs.findLast(t => !isScreen(t))} />}
+        {active === QUICK && <QuickNotes quick={quick} reminders={notes.map(n => n.path)} busy={busy} onOpen={show} onConnect={remember} />}
         {note && (
           <article key={note.path}>
             <div className="thread" data-state={loose.includes(note.path) ? 'loose' : unsent.includes(note.path) ? 'changed' : 'kept'}>
@@ -494,6 +561,7 @@ export function App({ help }: { help?: string }) {
             <Core repository={repository} paths={paths} links={cited} loose={loose} unsent={unsent} busy={busy} fading={fading} onOpen={show} onCreate={() => createIn('notes')} onAttach={() => picker.current!.click()}
               onRemember={path => connect(path, 'remember')} onForget={setForgetting} onSync={() => sync()} />
             <div className="actions">
+              <button className="button" onClick={() => setAdding('')}><Repo /> Add project</button>
               {!linking && <button className="button" onClick={() => setLinking(true)}>Connect an AI</button>}
               <button className="button only-small" onClick={() => setLeaving(true)}><LogOut /> Sign out</button>
             </div>
@@ -522,6 +590,7 @@ export function App({ help }: { help?: string }) {
         {icon('Memory', <Files />, () => setLeft('files'))}
         {icon('Search', <Search />, () => setLeft('search'))}
         {icon('New reminder', <FilePlus />, () => createIn('notes'), undefined, 'New')}
+        {icon('Quick notes', <Sheet />, () => show(QUICK), active === QUICK, 'Quick')}
         {icon('Graph', <GitFork />, () => show(GRAPH))}
         {icon('Sync', syncIcon, () => sync())}
       </nav>
@@ -532,9 +601,10 @@ export function App({ help }: { help?: string }) {
       )}
       {palette === 'commands' && <Palette hint="Choose a command" onClose={() => setPalette(undefined)} choices={commands} />}
       {forgetting && <Forget path={forgetting} onClose={() => setForgetting(undefined)} onForget={() => connect(forgetting, 'forget')} />}
+      {adding !== undefined && <AddProject address={adding} onAdd={addProject} onClose={() => setAdding(undefined)} />}
       {leaving && (
         <Leave place={help ? 'browser' : 'device'} repository={repository} busy={busy} onLeave={leave} onClose={() => setLeaving(false)}
-          check={async () => { await flush(); return window.brain.unsynced() }} />
+          check={async () => { await flush(); await quick.save(); return [...await window.brain.unsynced(), ...await window.brain.quickUnsynced()] }} />
       )}
       {toast}
     </div>

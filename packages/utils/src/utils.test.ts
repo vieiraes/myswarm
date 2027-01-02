@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildMap, isNote, isSafePath, isValidName, linkResolver, mapFiles, parseLinks, renameLinks } from './index.ts'
+import { buildMap, isNote, isSafePath, isValidName, linkResolver, mapFiles, parseLinks, parseProject, projectNote, renameLinks } from './index.ts'
 
 test('parseLinks reads target, section and label, and skips code', () => {
   const text = 'a [[Um]] [[p/Dois|dois]] [[Três#sec]] `[[x]]`\n```\n[[y]]\n```\n[[Fim]]\n~~~\n[[z]]'
@@ -72,4 +72,18 @@ test('the map files do not depend on note order, and an empty brain works', () =
 
 test('inline triple backticks do not swallow the links after them', () => {
   assert.deepEqual(parseLinks('```npm i``` instala\n[[Ana]]\n   ```js\n[[x]]\n   ```\n[[Fim]]').map(l => l.target), ['Ana', 'Fim'])
+})
+
+test('the address of a project is read however it was copied', () => {
+  const site = { url: 'https://github.com/ana/site', name: 'site' }
+  for (const address of ['https://github.com/ana/site', ' https://github.com/ana/site.git ', 'git@github.com:ana/site.git', 'ssh://git@github.com/ana/site.git', 'github.com/ana/site/', 'https://www.github.com/ana/site/issues/3?x=1', 'https://token@github.com/ana/site'])
+    assert.deepEqual(parseProject(address), site, address)
+  assert.deepEqual(parseProject('https://gitlab.com/time/web/loja/-/tree/main'), { url: 'https://gitlab.com/time/web/loja', name: 'loja' })
+  for (const wrong of ['', 'site', 'ana/site', 'https://github.com/ana', 'javascript:alert(1)', 'https://']) assert.equal(parseProject(wrong), undefined, wrong)
+})
+
+test('the note of a project is found by its address', () => {
+  const notes = [{ path: 'notes/a.md', text: 'https://github.com/ana/site' }, { path: 'projects/Loja.md', text: '# Loja\n\nRepository: git@github.com:Ana/Site.git\n' }]
+  assert.equal(projectNote(notes, 'https://github.com/ana/site'), 'projects/Loja.md')
+  assert.equal(projectNote(notes, 'https://github.com/ana/site2'), undefined)
 })

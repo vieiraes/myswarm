@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 import { Brand } from '@myswarm/pages/brand'
 import { EXAMPLE, NEW_REPOSITORY, NEW_TOKEN, promptFor } from '@myswarm/pages/links'
+import { Architecture, Life } from '../src/Architecture.tsx'
 import { Copy } from '../src/Copy.tsx'
 import { Demo } from '../src/Demo.tsx'
 import './landing.css'
@@ -116,11 +117,8 @@ export default () => (
       <section id="how-it-works">
         <h2>How it works</h2>
         <p className="wide-text">Your repository is the single source. Every AI reads from it and writes to it, and nothing depends on a database of ours.</p>
-        <ol className="flow">
-          <li><h3>You, in the app</h3><p>Write reminders and decide which ones become memory. It runs on the web, on your computer and on Android.</p></li>
-          <li className="center"><h3>One knowledge base</h3><p>A private repository of yours, with projects, people, topics, files and the history of every change.</p></li>
-          <li><h3>All your AIs</h3><p>They read <code>AGENTS.md</code>, which teaches the rules of the memory, and write through Git.</p></li>
-        </ol>
+        <Architecture />
+        <Life />
         <dl className="words">
           <div><dt>Remember</dt><dd>Pull the line from a reminder to the core. It goes to the repository and your AIs can read it.</dd></div>
           <div><dt>Forget</dt><dd>Take it to the forgetting zone. It leaves the notes, but the old version stays in the GitHub history.</dd></div>
@@ -132,9 +130,10 @@ export default () => (
         <h2>How to use it</h2>
         <p className="wide-text">You do the first three steps only once. The <a href="/help">help page</a> explains each screen and the most common errors.</p>
         <ol className="how">
-          <li><h3>Create a private repository</h3><p>Empty, just for the notes. The link opens with the name and <b>Private</b> already filled in.</p><p><Out to={NEW_REPOSITORY}>Create repository on GitHub</Out></p></li>
+          <li><h3>Create a private repository</h3><p>Empty, just for the notes. Do not use the repository of a project. The link opens with the name and <b>Private</b> already filled in.</p><p><Out to={NEW_REPOSITORY}>Create repository on GitHub</Out></p></li>
           <li><h3>Create a token</h3><p>It is the access key. Under <b>Repository access</b>, choose <b>Only select repositories</b> and pick only that repository.</p><p><Out to={NEW_TOKEN}>Create token on GitHub</Out></p></li>
           <li><h3>Connect</h3><p>Open the app, paste the repository address and the token, and click <b>Connect</b>.</p><p><a href="/app">Open the app</a></p></li>
+          <li><h3>Add your projects</h3><p>On <b>Home</b>, click <b>Add project</b> and paste the address of each one, public or private. Nothing is written in the project.</p></li>
           <li><h3>Write and link to the memory</h3><p>Click <b>New reminder</b>, write, and go back to <b>Home</b>. Pull the line to the core or click <b>Remember</b>.</p></li>
           <li className="prompt">
             <h3>Connect each of your AIs</h3>
@@ -153,7 +152,7 @@ export default () => (
           <li><b>Notes live in two places:</b> your browser and your repository.</li>
           <li><b>Syncing goes through this site.</b> GitHub does not accept Git straight from a web page, so the server forwards notes and token without storing them.</li>
           <li><b>The token is stored in the browser.</b> Do not use it on a shared computer.</li>
-          <li><b>Public repositories are refused,</b> so nobody reads your notes by accident.</li>
+          <li><b>Your projects can be public.</b> Only the notes repository has to be private, and a public one is refused so that nobody reads your notes by accident.</li>
           <li><b>AIs read whatever you link to the memory.</b> Do not write down passwords or client data.</li>
         </ul>
       </section>

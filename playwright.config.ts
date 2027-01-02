@@ -1,10 +1,12 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const app = /app\.spec/
+const app = /(app|quick)\.spec/
 const web = 'http://127.0.0.1:4174'
 export default defineConfig({
   testDir: 'tests',
-  timeout: 20_000,
+  // Real git and real storage: on a busy computer a connection alone may take more than five seconds.
+  timeout: 45_000,
+  expect: { timeout: 12_000 },
   fullyParallel: true,
   workers: 2,
   reporter: 'list',

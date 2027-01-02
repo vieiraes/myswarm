@@ -421,3 +421,128 @@ test('without a connection a loose note stays loose, and a memory stays a memory
   for (const result of results) assert.equal(!result.ok && result.error, 'offline')
   assert.deepEqual(await brain.loose(), ['notes/Solta.md'])
 })
+
+const quick = (id: string, text: string, over = {}) => ({ id, text, modified: Date.parse('2027-01-02T12:00:00.123Z'), pinned: false, trashed: false, ...over })
+
+test('quick notes travel between devices and stay out of the memory', async t => {
+  const { server, connected } = await setup(t)
+  const [phone, computer] = [await connected(), await connected()]
+  const before = server.clone().git('rev-parse', 'HEAD')
+  await phone.quickSave(quick('a', 'Ideia na rua\n\nlinha ---\n', { pinned: true }), '')
+  assert.deepEqual(await phone.quickUnsynced(), ['Ideia na rua'])
+  assert.deepEqual(await phone.quickSync(), done)
+  assert.deepEqual(await phone.quickUnsynced(), [])
+  assert.deepEqual(await computer.quickSync(), done)
+  assert.deepEqual(await computer.quickNotes(), [quick('a', 'Ideia na rua\n\nlinha ---\n', { pinned: true })])
+  const ai = server.clone()
+  assert.equal(ai.git('rev-parse', 'HEAD'), before)
+  assert.deepEqual((await phone.load()).map(n => n.path), ['index.md'])
+  assert.deepEqual(ai.git('ls-tree', '-r', '--name-only', 'origin/quick-notes').trim(), 'a.md')
+  await computer.quickRemove('a')
+  await computer.quickSync()
+  await phone.quickSync()
+  assert.deepEqual(await phone.quickNotes(), [])
+})
+
+test('a quick note edited in two places keeps both edits', async t => {
+  const { connected } = await setup(t)
+  const [a, b] = [await connected(), await connected()]
+  await a.quickSave(quick('n', 'um\ndois\ntrês\n'), '')
+  await a.quickSync()
+  await b.quickSync()
+  await a.quickSave(quick('n', 'UM\ndois\ntrês\n', { modified: 1000 }), 'um\ndois\ntrês\n')
+  await b.quickSave(quick('n', 'um\ndois\nTRÊS\n', { modified: 2000, pinned: true }), 'um\ndois\ntrês\n')
+  await a.quickSync()
+  assert.deepEqual(await b.quickSync(), done)
+  assert.deepEqual(await b.quickNotes(), [quick('n', 'UM\ndois\nTRÊS\n', { modified: 2000, pinned: true })])
+  // The same line on both sides: one version goes to a note of its own.
+  await a.quickSync()
+  await a.quickSave(quick('n', 'A\ndois\nTRÊS\n'), 'UM\ndois\nTRÊS\n')
+  await b.quickSave(quick('n', 'B\ndois\nTRÊS\n'), 'UM\ndois\nTRÊS\n')
+  await a.quickSync()
+  const result = await b.quickSync()
+  assert.equal(result.ok && result.conflicts.length, 1)
+  assert.deepEqual((await b.quickNotes()).map(n => n.text[0]).sort(), ['A', 'B'])
+})
+
+test('typing over a version that a sync replaced loses nothing', async t => {
+  const { connected } = await setup(t)
+  const a = await connected()
+  await a.quickSave(quick('n', 'um\ndois\nde fora\n'), '')
+  // The screen still had the text from before the sync.
+  assert.equal((await a.quickSave(quick('n', 'um!\ndois\n'), 'um\ndois\n')).text, 'um!\ndois\nde fora\n')
+  await a.quickSave(quick('n', 'outro\ndois\nde fora\n'), 'base\ndois\nde fora\n')
+  assert.deepEqual((await a.quickNotes()).map(n => n.text).sort(), ['outro\ndois\nde fora\n', 'um!\ndois\nde fora\n'])
+})
+
+test('a quick note becomes a reminder linked to another one', async t => {
+  const { server, connected } = await setup(t)
+  const brain = await connected()
+  await brain.write('projects/Site.md', 'plano')
+  await brain.quickSave(quick('n', '# Cor: azul?\n\ntestar no topo\n'), '')
+  await brain.quickSave(quick('m', 'Logo novo\nver com a Ana\n'), '')
+  assert.equal(await brain.quickConnect('n', 'projects/Site.md'), 'notes/Cor azul.md')
+  assert.equal(await brain.quickConnect('m'), 'notes/Logo novo.md')
+  assert.equal(await textIn(brain, 'notes/Cor azul.md'), '# Cor: azul?\n\ntestar no topo\n\n[[Site]]\n')
+  assert.equal(await textIn(brain, 'notes/Logo novo.md'), 'ver com a Ana\n')
+  await brain.sync()
+  await brain.quickSync()
+  const ai = server.clone()
+  assert.ok(JSON.parse(fs.readFileSync(join(ai.cwd, 'graph/graph.json'), 'utf8')).edges.some((e: { from: string; to: string }) => e.from === 'notes/Cor azul.md' && e.to === 'projects/Site.md'))
+  // The list follows the reminder.
+  await brain.rename('notes/Logo novo.md', 'projects/Marca.md')
+  assert.deepEqual((await brain.quickNotes()).map(n => [n.id, n.memory]), [['m', 'projects/Marca.md'], ['n', 'notes/Cor azul.md']])
+  await brain.remove('projects/Marca.md')
+  assert.deepEqual((await brain.quickNotes()).map(n => n.id), ['n'])
+  await assert.rejects(brain.quickSave(quick('n', 'x'), ''))
+})
+
+test('leaving erases the quick notes too, and nothing is saved after it', async t => {
+  const { connected, server } = await setup(t)
+  const brain = await connected()
+  await brain.quickSave(quick('n', 'segredo'), '')
+  await brain.disconnect()
+  assert.equal(fs.existsSync(join(server.root, 'device1/quick')), false)
+  await assert.rejects(brain.quickSave(quick('n', 'segredo'), ''))
+  await brain.connect(server.url, TOKEN)
+  assert.deepEqual(await brain.quickNotes(), [])
+})
+
+test('quick notes wait for the connection', async t => {
+  const { connected } = await setup(t)
+  let down = false
+  const brain = await connected({ http: { request: request => (down ? Promise.reject(new Error('sem rede')) : http.request(request)) } })
+  down = true
+  await brain.quickSave(quick('n', 'sem rede'), '')
+  const result = await brain.quickSync()
+  assert.equal(!result.ok && result.error, 'offline')
+  assert.deepEqual((await brain.quickNotes()).map(n => n.text), ['sem rede'])
+  down = false
+  assert.deepEqual(await brain.quickSync(), done)
+})
+
+test('a repository with code is refused untouched, unless the person is sure', async t => {
+  const { server, device } = await setup(t)
+  const ai = server.clone()
+  fs.mkdirSync(join(ai.cwd, 'src'))
+  for (const file of ['README.md', 'package.json', 'src/app.ts', '.gitignore']) fs.writeFileSync(join(ai.cwd, file), 'x')
+  ai.push()
+  const before = ai.git('rev-parse', 'HEAD')
+  const brain = device()
+  assert.deepEqual(await brain.connect(server.url, TOKEN), { ok: false, error: 'has-code', message: 'package.json, src/app.ts' })
+  assert.equal(server.clone().git('rev-parse', 'HEAD'), before)
+  assert.equal(await brain.repository(), null)
+  assert.equal(fs.existsSync(join(server.root, 'device1/git')), false)
+  assert.deepEqual(await brain.connect(server.url, TOKEN, true), done)
+  // Once it is a memory, the other devices are not asked again.
+  assert.deepEqual(await device().connect(server.url, TOKEN), done)
+})
+
+test('notes with documents and images connect without a question', async t => {
+  const { server, device } = await setup(t)
+  const ai = server.clone()
+  fs.mkdirSync(join(ai.cwd, '.obsidian'))
+  for (const file of ['Ideias.md', 'foto.JPG', 'Contrato.pdf', 'LICENSE', '.obsidian/app.json']) fs.writeFileSync(join(ai.cwd, file), 'x')
+  ai.push()
+  assert.deepEqual(await device().connect(server.url, TOKEN), done)
+})

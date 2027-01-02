@@ -25,6 +25,12 @@ export const isConvertible = (path: string) => /\.(pdf|docx|xlsx|pptx|html?|csv|
 export const isAttachment = (path: string) =>
   !/\.md$/i.test(path) && !path.startsWith('graph/') && !/(^|\/)\./.test(path)
 
+/** What a folder of notes may have: text, documents, media, and hidden files of the tools. */
+const ofNotes = /(^|\/)\.|(^|\/)licen[sc]e$|\.(md|txt|canvas|base|pdf|docx?|xlsx?|pptx?|odt|ods|odp|csv|png|jpe?g|gif|webp|svg|heic|mp3|m4a|wav|ogg|mp4|mov|webm)$/i
+
+/** Files that say a repository holds a project and not notes. Empty for one the app already set up. */
+export const codeIn = (paths: string[]) => (paths.includes('graph/graph.json') ? [] : paths.filter(path => !ofNotes.test(path)).sort((a, b) => a.split('/').length - b.split('/').length || byText(a, b)))
+
 /**
  * Where the description of a file is, or should go: Contrato.pdf has Contrato.desc.md,
  * or Contrato.pdf.desc.md when that name describes another file.
